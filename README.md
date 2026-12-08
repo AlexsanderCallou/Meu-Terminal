@@ -123,6 +123,9 @@ Catppuccin Mocha.
 | [LazyVim](https://www.lazyvim.org) | Distribuição do Neovim com plugins e atalhos já configurados. | [LazyVim/LazyVim](https://github.com/LazyVim/LazyVim) |
 | [catppuccin/nvim](https://github.com/catppuccin/nvim) | Tema Catppuccin para Neovim (aqui na variação Mocha). | [catppuccin/nvim](https://github.com/catppuccin/nvim) |
 
+O script clona o [starter](https://github.com/LazyVim/starter) do LazyVim e
+depois aplica o tema Catppuccin Mocha.
+
 ### Git
 
 | Programa | O que é | Repositório |
@@ -139,6 +142,15 @@ Catppuccin Mocha.
 | [bat](https://github.com/sharkdp/bat) | `cat` com syntax highlighting e numeração de linhas. | [sharkdp/bat](https://github.com/sharkdp/bat) |
 | [fastfetch](https://github.com/fastfetch-cli/fastfetch) | Mostra informações do sistema (distro, kernel, hardware) no terminal. | [fastfetch-cli/fastfetch](https://github.com/fastfetch-cli/fastfetch) |
 | [jq](https://jqlang.github.io/jq) | Processador de JSON na linha de comando. | [jqlang/jq](https://github.com/jqlang/jq) |
+
+### Utilitários básicos (download e arquivos)
+
+| Programa | O que é | Repositório |
+|---|---|---|
+| [curl](https://curl.se) | Cliente HTTP/CLI para transferir dados. | [curl/curl](https://github.com/curl/curl) |
+| [wget](https://www.gnu.org/software/wget/) | Download de arquivos via HTTP/HTTPS/FTP. | [wget (GNU Savannah)](https://git.savannah.gnu.org/cgit/wget.git) |
+| [tar](https://www.gnu.org/software/tar/) | Empacota/extrai arquivos `.tar`. | [tar (GNU Savannah)](https://git.savannah.gnu.org/cgit/tar.git) |
+| [unzip](https://infozip.sourceforge.net) | Extrai arquivos `.zip` (Info-ZIP). | [Info-ZIP](https://sourceforge.net/projects/infozip/) |
 
 ### Versionamento (opcional)
 
@@ -206,7 +218,6 @@ script por serem de contexto/uso pessoal.
 | Programa | Descrição |
 |---|---|
 | ssh / scp | Acesso remoto e cópia de arquivos entre máquinas. |
-| curl / wget | Requisições HTTP e downloads. |
 | dig | Consultas DNS. |
 | cloudflared | Túnel Cloudflare — usado no acesso SSH ao servidor `rocky`. |
 

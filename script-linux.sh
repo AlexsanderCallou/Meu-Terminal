@@ -72,6 +72,10 @@ as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
 
+have() {
+  command -v "$1" >/dev/null 2>&1
+}
+
 write_if_changed() {
   local dst="$1"
   local tmp; tmp="$(mktemp)"
@@ -128,16 +132,37 @@ detect_profile() {
   fi
 }
 
+preflight() {
+  step "Pré-requisitos"
+
+  if [ "$(id -u)" -ne 0 ] && ! have sudo; then
+    die "sudo não encontrado. Instale o sudo e adicione teu usuário ao grupo wheel/sudo."
+  fi
+
+  if ! getent hosts github.com >/dev/null 2>&1; then
+    warn "Sem resolução DNS para github.com — downloads e clones podem falhar."
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Pacotes
 # ---------------------------------------------------------------------------
-pkg_base() {
-  case "$PKG" in
-    dnf)    echo "git curl wget tar unzip zsh fzf zoxide ripgrep jq tmux neovim btop" ;;
-    apt)    echo "git curl wget tar unzip zsh fzf zoxide ripgrep jq tmux neovim btop" ;;
-    pacman) echo "git curl wget tar unzip zsh fzf zoxide ripgrep jq tmux neovim btop" ;;
-    zypper) echo "git curl wget tar unzip zsh fzf zoxide ripgrep jq tmux neovim btop" ;;
-  esac
+# Mapa "comando pacote": o script só instala o pacote se o comando ainda não existe.
+base_pkg_cmd() {
+  printf '%s\n' \
+    "git git" \
+    "curl curl" \
+    "wget wget" \
+    "tar tar" \
+    "unzip unzip" \
+    "zsh zsh" \
+    "fzf fzf" \
+    "zoxide zoxide" \
+    "rg ripgrep" \
+    "jq jq" \
+    "tmux tmux" \
+    "nvim neovim" \
+    "btop btop"
 }
 
 pkg_extra() {
@@ -149,6 +174,15 @@ pkg_extra() {
   esac
 }
 
+# Pacotes extras têm binários com nomes que mudam entre distros.
+extra_present() {
+  case "$1" in
+    fd|fd-find) have fd || have fdfind ;;
+    bat)        have bat || have batcat ;;
+    *)          have "$1" ;;
+  esac
+}
+
 install_packages() {
   step "Instalando pacotes CLI ($PKG: $DISTRO_NAME)"
 
@@ -156,9 +190,13 @@ install_packages() {
     dnf)
       case "$DISTRO_ID" in
         rocky|almalinux|centos|rhel)
-          info "Habilitando EPEL (RHEL-family)"
-          as_root dnf install -y epel-release || warn "falhou ao instalar epel-release"
-          as_root dnf config-manager --set-enabled crb 2>/dev/null || true
+          if dnf repolist --enabled 2>/dev/null | grep -qi epel; then
+            info "EPEL já habilitado"
+          else
+            info "Habilitando EPEL (RHEL-family)"
+            as_root dnf install -y epel-release || warn "falhou ao instalar epel-release"
+            as_root dnf config-manager --set-enabled crb 2>/dev/null || true
+          fi
           ;;
       esac
       ;;
@@ -172,16 +210,36 @@ install_packages() {
       ;;
   esac
 
-  local base; base="$(pkg_base)"
-  case "$PKG" in
-    dnf)    as_root dnf install -y $base ;;
-    apt)    as_root apt-get install -y $base ;;
-    pacman) as_root pacman -S --needed --noconfirm $base ;;
-    zypper) as_root zypper --non-interactive install $base ;;
-  esac
+  # Base: instala apenas os pacotes cujo comando ainda não existe.
+  local missing="" line cmd pkg
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    cmd="${line%% *}"; pkg="${line#* }"
+    if have "$cmd"; then
+      info "já instalado: $pkg"
+    else
+      missing="$missing $pkg"
+    fi
+  done < <(base_pkg_cmd)
 
+  if [ -n "$missing" ]; then
+    case "$PKG" in
+      dnf)    as_root dnf install -y $missing ;;
+      apt)    as_root apt-get install -y $missing ;;
+      pacman) as_root pacman -S --needed --noconfirm $missing ;;
+      zypper) as_root zypper --non-interactive install $missing ;;
+    esac
+  else
+    info "pacotes base já todos instalados"
+  fi
+
+  # Extras: um a um, pulando o que já existe.
   local pkg
   for pkg in $(pkg_extra); do
+    if extra_present "$pkg"; then
+      info "já instalado: $pkg"
+      continue
+    fi
     case "$PKG" in
       dnf)    as_root dnf install -y "$pkg" && info "ok: $pkg" || warn "indisponível no dnf: $pkg" ;;
       apt)    as_root apt-get install -y "$pkg" && info "ok: $pkg" || warn "indisponível no apt: $pkg" ;;
@@ -486,6 +544,7 @@ main() {
   detect_distro
   detect_profile
   info "Distro: $DISTRO_NAME ($DISTRO_ID) | Gerenciador: $PKG | Perfil: $PROFILE"
+  preflight
 
   install_packages
   setup_shell

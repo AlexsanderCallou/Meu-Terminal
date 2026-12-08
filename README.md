@@ -14,6 +14,7 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 ## Sumário
 
+- [Pré-requisitos](#pré-requisitos)
 - [Como usar](#como-usar)
 - [Perfis: desktop vs servidor](#perfis-desktop-vs-servidor)
 - [Programas instalados e configurados](#programas-instalados-e-configurados)
@@ -30,6 +31,33 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 - [Por que o servidor não precisa de fontes](#por-que-o-servidor-não-precisa-de-fontes)
 - [Roadmap](#roadmap)
 - [Notas](#notas)
+
+---
+
+## Pré-requisitos
+
+Antes de rodar, garanta que a máquina tem:
+
+1. **Acesso sudo** — o script instala pacotes do sistema via `sudo`. Teu usuário
+   precisa estar no grupo `wheel` (Fedora/Rocky/RHEL) ou `sudo` (Debian/Ubuntu).
+
+   ```bash
+   groups   # confere se aparece wheel ou sudo
+   ```
+
+2. **Conexão com a internet** — para baixar pacotes e clonar repositórios
+   (o script checa a resolução de `github.com` antes de começar).
+
+3. **Uma distro suportada** — Fedora, Rocky/Alma/RHEL, Debian/Ubuntu, Arch ou
+   openSUSE. A detecção é automática.
+
+4. **Perfil desktop — Ghostty instalado** — o script só *configura* o Ghostty;
+   ele não instala o emulador. Instale antes (repositório oficial, DNF ou Flatpak).
+
+5. **Perfil desktop — fonte Nerd Font** — a fonte `D2KodingLigature Nerd Font Mono`
+   precisa estar em `~/.local/share/fonts`. O script apenas avisa se não achar.
+
+> No perfil `server` (headless) os itens 4 e 5 não se aplicam.
 
 ---
 

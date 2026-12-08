@@ -162,24 +162,33 @@ base_pkg_cmd() {
     "jq jq" \
     "tmux tmux" \
     "nvim neovim" \
-    "btop btop"
+    "btop btop" \
+    "tree tree" \
+    "zip zip" \
+    "mosh mosh"
 }
 
 pkg_extra() {
   case "$PKG" in
-    dnf)    echo "fd-find bat fastfetch lazygit gh" ;;
-    apt)    echo "fd-find bat fastfetch lazygit gh" ;;
-    pacman) echo "fd bat fastfetch lazygit gh" ;;
-    zypper) echo "fd bat fastfetch lazygit gh" ;;
+    dnf)    echo "fd-find bat fastfetch lazygit gh 7zip bind-utils moby-engine" ;;
+    apt)    echo "fd-find bat fastfetch lazygit gh p7zip-full dnsutils docker.io" ;;
+    pacman) echo "fd bat fastfetch lazygit github-cli p7zip bind docker" ;;
+    zypper) echo "fd bat fastfetch lazygit gh p7zip bind-utils docker" ;;
   esac
 }
 
-# Pacotes extras têm binários com nomes que mudam entre distros.
+# Pacotes extras têm binários cujos nomes mudam entre distros (ou cujo pacote
+# muda de nome). O mapa abaixo diz, para cada nome de pacote, qual comando ele
+# fornece — assim o script pula o que já existe.
 extra_present() {
   case "$1" in
-    fd|fd-find) have fd || have fdfind ;;
-    bat)        have bat || have batcat ;;
-    *)          have "$1" ;;
+    fd|fd-find)                   have fd || have fdfind ;;
+    bat)                          have bat || have batcat ;;
+    gh|github-cli)                have gh ;;
+    7zip|p7zip|p7zip-full)        have 7z || have 7zz || have 7za ;;
+    bind-utils|dnsutils|bind)     have dig ;;
+    moby-engine|docker.io|docker) have docker ;;
+    *)                            have "$1" ;;
   esac
 }
 
@@ -248,6 +257,22 @@ install_packages() {
     esac
   done
 
+  # wl-clipboard: só faz sentido em Wayland (wl-copy/wl-paste).
+  if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    if have wl-copy; then
+      info "já instalado: wl-clipboard"
+    else
+      case "$PKG" in
+        dnf)    as_root dnf install -y wl-clipboard && info "ok: wl-clipboard" || warn "indisponível: wl-clipboard" ;;
+        apt)    as_root apt-get install -y wl-clipboard && info "ok: wl-clipboard" || warn "indisponível: wl-clipboard" ;;
+        pacman) as_root pacman -S --needed --noconfirm wl-clipboard && info "ok: wl-clipboard" || warn "indisponível: wl-clipboard" ;;
+        zypper) as_root zypper --non-interactive install wl-clipboard && info "ok: wl-clipboard" || warn "indisponível: wl-clipboard" ;;
+      esac
+    fi
+  else
+    info "ambiente não-Wayland; pulando wl-clipboard"
+  fi
+
   ensure_local_bin
   if ! command -v fd >/dev/null 2>&1 && command -v fdfind >/dev/null 2>&1; then
     ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
@@ -299,8 +324,24 @@ zstyle ':completion:*' menu select
 
 source "$ZSH/oh-my-zsh.sh"
 
-[ -n "$(command -v fzf)" ] && source <(fzf --zsh)
+# fzf: usa a integração nova (fzf >= 0.48) quando houver; senão, cai nos
+# scripts de key-bindings/completion que a distro instala (fzf antigo).
+if command -v fzf >/dev/null 2>&1; then
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)
+  else
+    for _f in /usr/share/fzf/shell/key-bindings.zsh /usr/share/doc/fzf/examples/key-bindings.zsh \
+              /usr/share/fzf/shell/completion.zsh  /usr/share/doc/fzf/examples/completion.zsh; do
+      [ -r "$_f" ] && source "$_f"
+    done
+    unset _f
+  fi
+fi
+
 [ -n "$(command -v zoxide)" ] && eval "$(zoxide init zsh)"
+
+# Command Code: usa wl-paste no Wayland (evita o Ctrl+V travado em "Pasting…").
+export COMMANDCODE_CLIPBOARD_NO_NATIVE=1
 
 # clone: clona para ~/Projects/ThirdParty (padrão) ou ~/Projects/Code (-p).
 clone() {
@@ -332,7 +373,8 @@ setup_shell() {
     info "Oh My Zsh já instalado"
   else
     info "Instalando Oh My Zsh"
-    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
+      || warn "falhou instalar o Oh My Zsh (rede?); rode o script de novo quando houver conexão"
   fi
 
   local custom="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
@@ -343,21 +385,24 @@ setup_shell() {
     info "Tema MTSH já instalado"
   else
     info "Baixando tema MTSH"
-    curl -fsSL -o "$theme" https://raw.githubusercontent.com/FPGArtktic/ohmyzsh-mtsh-theme/master/mtsh.zsh-theme
+    curl -fsSL -o "$theme" https://raw.githubusercontent.com/FPGArtktic/ohmyzsh-mtsh-theme/master/mtsh.zsh-theme \
+      || { rm -f "$theme"; warn "falhou baixar o tema MTSH (rede?); o zsh usará o tema padrão até você rodar de novo"; }
   fi
 
   local za="$custom/plugins/zsh-autosuggestions"
   if [ -d "$za" ]; then
     info "zsh-autosuggestions já instalado"
   else
-    git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions "$za"
+    git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions "$za" \
+      || warn "falhou clonar zsh-autosuggestions"
   fi
 
   local zs="$custom/plugins/zsh-syntax-highlighting"
   if [ -d "$zs" ]; then
     info "zsh-syntax-highlighting já instalado"
   else
-    git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting "$zs"
+    git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting "$zs" \
+      || warn "falhou clonar zsh-syntax-highlighting"
   fi
 
   write_zshrc
@@ -428,20 +473,47 @@ return {
 EOF
 }
 
+# Picker de projetos do snacks.nvim apontando para ~/Projects (e variações).
+write_lazyvim_projects() {
+  mkdir -p "$HOME/.config/nvim/lua/plugins"
+  write_if_changed "$HOME/.config/nvim/lua/plugins/projects.lua" <<'EOF'
+return {
+  {
+    "folke/snacks.nvim",
+    opts = {
+      picker = {
+        sources = {
+          projects = {
+            dev = { "~/Projects", "~/dev", "~/projects" },
+            max_depth = 3,
+          },
+        },
+      },
+    },
+  },
+}
+EOF
+}
+
 setup_nvim() {
   step "Neovim + LazyVim + Catppuccin Mocha"
   command -v nvim >/dev/null 2>&1 || { warn "neovim não instalado; pulando"; return; }
 
   if [ -d "$HOME/.config/nvim" ]; then
-    info "Neovim já configurado; garantindo o tema"
+    info "Neovim já configurado; garantindo tema e projects"
     write_lazyvim_colorscheme
+    write_lazyvim_projects
     return
   fi
 
   info "Clonando starter do LazyVim"
-  git clone https://github.com/LazyVim/starter "$HOME/.config/nvim"
-  rm -rf "$HOME/.config/nvim/.git"
-  write_lazyvim_colorscheme
+  if git clone https://github.com/LazyVim/starter "$HOME/.config/nvim"; then
+    rm -rf "$HOME/.config/nvim/.git"
+    write_lazyvim_colorscheme
+    write_lazyvim_projects
+  else
+    warn "falhou clonar o starter do LazyVim (rede?); pulando configuração do Neovim"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -449,7 +521,8 @@ setup_nvim() {
 # ---------------------------------------------------------------------------
 write_ghostty_config() {
   mkdir -p "$HOME/.config/ghostty"
-  write_if_changed "$HOME/.config/ghostty/config" <<'EOF'
+  local zsh_path; zsh_path="$(command -v zsh || echo /usr/bin/zsh)"
+  write_if_changed "$HOME/.config/ghostty/config" <<EOF
 # Ghostty — gerado pelo Meu Terminal
 font-family = "D2KodingLigature Nerd Font Mono"
 font-size = 12
@@ -463,6 +536,12 @@ window-decoration = none
 gtk-titlebar = true
 window-show-tab-bar = never
 copy-on-select = true
+
+# Garante zsh nas novas janelas/abas mesmo quando \$SHELL ainda aponta para
+# /bin/bash na sessão atual (o login shell em /etc/passwd já pode ser zsh).
+command = direct:${zsh_path} -l
+env = SHELL=${zsh_path}
+shell-integration = zsh
 EOF
 }
 
@@ -488,23 +567,145 @@ setup_desktop() {
 # ---------------------------------------------------------------------------
 setup_asdf() {
   step "asdf + Node.js (opcional)"
+  ensure_local_bin
 
-  if [ -d "$HOME/.asdf" ]; then
-    info "asdf já instalado"
+  # Desde a v0.16 o asdf é um binário único em Go (não existe mais asdf.sh nem
+  # o método de git clone + source). Baixamos o release pré-compilado.
+  if have asdf; then
+    info "asdf já instalado ($(asdf --version 2>/dev/null))"
   else
-    git clone https://github.com/asdf-vm/asdf.git "$HOME/.asdf"
+    local arch tag url tmpd
+    case "$(uname -m)" in
+      x86_64)        arch="amd64" ;;
+      aarch64|arm64) arch="arm64" ;;
+      *) warn "arquitetura não suportada para asdf: $(uname -m); pulando"; return ;;
+    esac
+    tag="$(curl -fsSL https://api.github.com/repos/asdf-vm/asdf/releases/latest 2>/dev/null \
+            | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 \
+            | sed -E 's/.*"([^"]+)".*/\1/')"
+    [ -n "$tag" ] || tag="v0.20.2"
+    url="https://github.com/asdf-vm/asdf/releases/download/${tag}/asdf-${tag}-linux-${arch}.tar.gz"
+    tmpd="$(mktemp -d)"
+    if curl -fsSL -o "$tmpd/asdf.tar.gz" "$url" && tar -xzf "$tmpd/asdf.tar.gz" -C "$tmpd" asdf 2>/dev/null; then
+      install -m 0755 "$tmpd/asdf" "$HOME/.local/bin/asdf"
+      info "asdf ${tag} instalado em ~/.local/bin/asdf"
+    else
+      rm -rf "$tmpd"
+      warn "falhou baixar o asdf ($url); instale manualmente de https://asdf-vm.com"
+      return
+    fi
+    rm -rf "$tmpd"
   fi
 
-  # shellcheck disable=SC1091
-  . "$HOME/.asdf/asdf.sh" 2>/dev/null || true
+  # Shims em ~/.asdf/shims já entram no PATH pelo .zshrc gerado.
+  export ASDF_DATA_DIR="${ASDF_DATA_DIR:-$HOME/.asdf}"
 
   if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
-    asdf plugin add nodejs https://github.com/asdf-vm/asdf-nodejs.git
+    asdf plugin add nodejs || warn "falhou adicionar o plugin nodejs"
   fi
   if asdf install nodejs latest; then
-    asdf global nodejs latest
+    local nv; nv="$(asdf latest nodejs 2>/dev/null || true)"
+    if [ -n "$nv" ]; then
+      asdf set -u nodejs "$nv" 2>/dev/null || true
+      info "Node.js $nv definido como padrão (via asdf)"
+    fi
   else
-    warn "falhou ao instalar Node.js via asdf (rode: asdf install nodejs <versão>)"
+    warn "falhou instalar Node.js via asdf (rode: asdf install nodejs <versão>)"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# uv (Python) — instalador oficial, binário em ~/.local/bin
+# ---------------------------------------------------------------------------
+setup_uv() {
+  if have uv; then
+    info "uv já instalado ($(command -v uv))"
+    return
+  fi
+  step "uv (gerenciador Python)"
+  ensure_local_bin
+  # INSTALLER_NO_MODIFY_PATH: não deixa o instalador mexer nos nossos rc files
+  # (o ~/.local/bin já entra no PATH pelo .zshrc gerado).
+  if curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 sh; then
+    info "uv instalado"
+  else
+    warn "falhou instalar o uv (veja https://docs.astral.sh/uv/)"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# cloudflared — binário oficial em ~/.local/bin
+# ---------------------------------------------------------------------------
+setup_cloudflared() {
+  if have cloudflared; then
+    info "cloudflared já instalado ($(command -v cloudflared))"
+    return
+  fi
+  step "cloudflared"
+  ensure_local_bin
+  local arch url
+  case "$(uname -m)" in
+    x86_64)        arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    armv7l)        arch="arm" ;;
+    *) warn "arquitetura não suportada para cloudflared: $(uname -m); pulando"; return ;;
+  esac
+  url="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${arch}"
+  if curl -fsSL -o "$HOME/.local/bin/cloudflared" "$url"; then
+    chmod +x "$HOME/.local/bin/cloudflared"
+    info "cloudflared instalado em ~/.local/bin/cloudflared"
+  else
+    rm -f "$HOME/.local/bin/cloudflared"
+    warn "falhou baixar o cloudflared ($url)"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# git — identidade (pergunta ao rodar) e helper de credencial do gh
+# ---------------------------------------------------------------------------
+setup_git() {
+  step "git: identidade e credenciais"
+  have git || { warn "git ausente; pulando"; return; }
+
+  # Helper de credencial via gh (idempotente: só escreve se ainda não existe).
+  if have gh; then
+    local gh_bin; gh_bin="$(command -v gh)"
+    if git config --global --get-all "credential.https://github.com.helper" 2>/dev/null \
+         | grep -q "gh auth git-credential"; then
+      info "helper de credencial do gh já configurado"
+    else
+      git config --global --replace-all "credential.https://github.com.helper" "" 2>/dev/null || true
+      git config --global --add "credential.https://github.com.helper" "!$gh_bin auth git-credential"
+      info "helper de credencial do gh configurado"
+    fi
+  fi
+
+  local cur_name cur_email
+  cur_name="$(git config --global user.name  2>/dev/null || true)"
+  cur_email="$(git config --global user.email 2>/dev/null || true)"
+  if [ -n "$cur_name" ] && [ -n "$cur_email" ]; then
+    info "identidade git já configurada: $cur_name <$cur_email>"
+    return
+  fi
+
+  if [ ! -t 0 ]; then
+    warn "sem terminal interativo; defina depois com:"
+    warn "  git config --global user.name 'Seu Nome'"
+    warn "  git config --global user.email 'voce@exemplo.com'"
+    return
+  fi
+
+  local in_name in_email
+  printf "  Nome para o git (enter para pular): "
+  IFS= read -r in_name  || in_name=""
+  printf "  Email para o git (enter para pular): "
+  IFS= read -r in_email || in_email=""
+  [ -n "$in_name" ]  && git config --global user.name  "$in_name"
+  [ -n "$in_email" ] && git config --global user.email "$in_email"
+  if [ -n "$in_name$in_email" ]; then
+    info "identidade git atualizada"
+  else
+    info "identidade git inalterada"
   fi
 }
 
@@ -516,7 +717,8 @@ print_report() {
   info "Perfil: $PROFILE | Distro: $DISTRO_NAME | Gerenciador: $PKG"
 
   local c
-  for c in zsh git tmux nvim lazygit btop fzf zoxide fd bat rg fastfetch gh; do
+  for c in zsh git tmux nvim lazygit btop fzf zoxide fd bat rg fastfetch gh \
+           tree zip 7z jq docker dig mosh; do
     if command -v "$c" >/dev/null 2>&1; then
       info "ok   : $c ($(command -v "$c"))"
     else
@@ -524,12 +726,22 @@ print_report() {
     fi
   done
 
-  if [ "$PROFILE" = desktop ]; then
-    if command -v ghostty >/dev/null 2>&1; then
-      info "ok   : ghostty ($(command -v ghostty))"
+  if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    if command -v wl-copy >/dev/null 2>&1; then
+      info "ok   : wl-clipboard ($(command -v wl-copy))"
     else
-      warn "falta: ghostty"
+      warn "falta: wl-clipboard (Wayland)"
     fi
+  fi
+
+  if [ "$PROFILE" = desktop ]; then
+    for c in ghostty uv cloudflared; do
+      if command -v "$c" >/dev/null 2>&1; then
+        info "ok   : $c ($(command -v "$c"))"
+      else
+        warn "falta: $c"
+      fi
+    done
   fi
 
   if [ "$SHELL" != "$(command -v zsh)" ]; then
@@ -548,9 +760,14 @@ main() {
 
   install_packages
   setup_shell
+  setup_git
   setup_tmux
   setup_nvim
-  [ "$PROFILE" = desktop ] && setup_desktop
+  if [ "$PROFILE" = desktop ]; then
+    setup_desktop
+    setup_uv          # uv e cloudflared só no desktop
+    setup_cloudflared
+  fi
   [ "$WITH_ASDF" = 1 ] && setup_asdf
   print_report
 }

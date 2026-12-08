@@ -99,6 +99,7 @@ já existiam são preservados como backup `*.bak-<timestamp>`.
 | Objetivo | Estação de trabalho com GUI | Servidor headless, acesso via SSH |
 | Emulador | **Ghostty** | nenhum (o teu SSH client faz o papel) |
 | Fontes Nerd Font | instaladas/checadas | desnecessárias (ver [nota](#por-que-o-servidor-não-precisa-de-fontes)) |
+| Extras só do desktop | uv, cloudflared (+ `wl-clipboard` se Wayland) | — |
 | Todo o resto | zsh, tmux, Neovim, git, utilitários | zsh, tmux, Neovim, git, utilitários |
 
 O perfil é detectado automaticamente pela presença de sessão gráfica
@@ -179,6 +180,30 @@ depois aplica o tema Catppuccin Mocha.
 | [wget](https://www.gnu.org/software/wget/) | Download de arquivos via HTTP/HTTPS/FTP. | [wget (GNU Savannah)](https://git.savannah.gnu.org/cgit/wget.git) |
 | [tar](https://www.gnu.org/software/tar/) | Empacota/extrai arquivos `.tar`. | [tar (GNU Savannah)](https://git.savannah.gnu.org/cgit/tar.git) |
 | [unzip](https://infozip.sourceforge.net) | Extrai arquivos `.zip` (Info-ZIP). | [Info-ZIP](https://sourceforge.net/projects/infozip/) |
+| [zip](https://infozip.sourceforge.net) | Compacta arquivos `.zip` (Info-ZIP). | [Info-ZIP](https://sourceforge.net/projects/infozip/) |
+| [p7zip / 7-Zip](https://www.7-zip.org) | Compactação no formato `.7z` (comando `7z`). | [p7zip-project/p7zip](https://github.com/p7zip-project/p7zip) |
+| [tree](https://gitlab.com/OldManProgrammer/unix-tree) | Lista diretórios em forma de árvore. | [OldManProgrammer/unix-tree](https://gitlab.com/OldManProgrammer/unix-tree) |
+
+### Rede e área de transferência
+
+| Programa | O que é | Repositório |
+|---|---|---|
+| [dig](https://www.isc.org/bind/) | Consultas DNS (pacote `bind-utils`/`dnsutils`). | [isc-projects/bind9](https://github.com/isc-projects/bind9) |
+| [mosh](https://mosh.org) | Shell remoto resiliente a quedas e troca de rede (roaming de IP, eco local). Traz cliente e servidor. | [mobile-shell/mosh](https://github.com/mobile-shell/mosh) |
+| [cloudflared](https://developers.cloudflare.com/cloudflare-one/) | Túnel Cloudflare — usado no acesso SSH ao servidor `rocky`. Binário oficial em `~/.local/bin`. **Só no perfil desktop.** | [cloudflare/cloudflared](https://github.com/cloudflare/cloudflared) |
+| [wl-clipboard](https://github.com/bugaevc/wl-clipboard) | Copiar/colar no Wayland (`wl-copy`/`wl-paste`). **Só instalado em ambiente Wayland.** | [bugaevc/wl-clipboard](https://github.com/bugaevc/wl-clipboard) |
+
+### Contêineres
+
+| Programa | O que é | Repositório |
+|---|---|---|
+| [Docker](https://www.docker.com) | Contêineres (pacote `moby-engine`/`docker.io`). O script instala o pacote; habilitar o serviço e o grupo `docker` fica a seu critério. | [moby/moby](https://github.com/moby/moby) |
+
+### Python
+
+| Programa | O que é | Repositório |
+|---|---|---|
+| [uv](https://docs.astral.sh/uv/) | Gerenciador de pacotes/ambientes Python, ultrarrápido. Instalador oficial em `~/.local/bin`. **Só no perfil desktop.** | [astral-sh/uv](https://github.com/astral-sh/uv) |
 
 ### Versionamento (opcional)
 
@@ -188,7 +213,8 @@ depois aplica o tema Catppuccin Mocha.
 | [asdf-nodejs](https://github.com/asdf-vm/asdf-nodejs) | Plugin do asdf para instalar Node.js. | [asdf-vm/asdf-nodejs](https://github.com/asdf-vm/asdf-nodejs) |
 
 > Ativado com a flag `--asdf`. Por padrão o script não instala linguagens —
-> só o ambiente de terminal.
+> só o ambiente de terminal. O asdf é instalado como **binário oficial** (Go,
+> v0.16+) em `~/.local/bin`; os shims ficam em `~/.asdf/shims` (já no PATH).
 
 ---
 
@@ -210,10 +236,11 @@ depois aplica o tema Catppuccin Mocha.
 
 | Arquivo | O que configura |
 |---|---|
-| `~/.zshrc` | Tema MTSH, plugins, PATH (`~/.local/bin`, `~/.asdf/shims`, `~/bin`), histórico de 100k linhas e o helper `clone`. |
+| `~/.zshrc` | Tema MTSH, plugins, PATH (`~/.local/bin`, `~/.asdf/shims`, `~/bin`), histórico de 100k linhas, integração fzf/zoxide, o helper `clone` e `COMMANDCODE_CLIPBOARD_NO_NATIVE=1` (corrige o Ctrl+V travado no Wayland). |
 | `~/.tmux.conf` | Mouse, numeração de janelas/painéis a partir de 1, modo vi, atalhos de split e tema Catppuccin Mocha. |
-| `~/.config/nvim/` | Starter do LazyVim + `lua/plugins/colorscheme.lua` forçando o tema `catppuccin-mocha`. |
-| `~/.config/ghostty/config` | Fonte, tamanho, ligaduras, transparência (5%), sem barra de título/abas, scrollback de 50 MB. *(só no perfil desktop)* |
+| `~/.config/nvim/` | Starter do LazyVim + `colorscheme.lua` (tema `catppuccin-mocha`) + `projects.lua` (picker de projetos do snacks apontando para `~/Projects`). |
+| `~/.config/ghostty/config` | Fonte, ligaduras, transparência (5%), sem barra de título/abas, scrollback de 50 MB e as linhas que forçam o zsh nas novas janelas/abas. *(só no perfil desktop)* |
+| `~/.gitconfig` | Identidade (nome/email, **perguntados ao rodar**) e helper de credencial do GitHub via `gh`. Nada pessoal fica embutido no repositório. |
 
 ---
 
@@ -246,17 +273,13 @@ script por serem de contexto/uso pessoal.
 | Programa | Descrição |
 |---|---|
 | ssh / scp | Acesso remoto e cópia de arquivos entre máquinas. |
-| dig | Consultas DNS. |
-| cloudflared | Túnel Cloudflare — usado no acesso SSH ao servidor `rocky`. |
 
 ### Desenvolvimento
 
 | Programa | Descrição |
 |---|---|
-| docker / podman | Contêineres. |
-| uv | Gerenciador de pacotes/ambientes Python. |
-| node / npm | Node.js (via asdf). |
-| python3 | Interpretador Python. |
+| podman | Contêineres (alternativa ao Docker; **não** instalado pelo script). |
+| python3 | Interpretador Python (vem com a distro). |
 
 ### Segredos
 

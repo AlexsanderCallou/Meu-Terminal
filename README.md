@@ -189,6 +189,84 @@ funciona normalmente, porque a renderização acontece do seu lado.
 
 ---
 
+## Inventário completo da minha máquina (referência)
+
+Além do que o script instala, este é o conjunto de programas que uso no dia a
+dia — fica aqui como documentação do ambiente. O script **não** instala os itens
+desta seção (são de contexto/uso pessoal).
+
+### Editores e IDEs
+
+| Programa | Descrição |
+|---|---|
+| VS Code | Editor principal (extensões: Python, SQL Server, PostgreSQL, .NET, Docker, Todo Tree). |
+| Neovim + LazyVim | Editor de terminal (já coberto pelo script). |
+| Kate / KWrite | Editores leves do KDE. |
+
+### Navegação, arquivos e mídia
+
+| Programa | Descrição |
+|---|---|
+| Google Chrome | Navegador principal. |
+| Dolphin | Gerenciador de arquivos do KDE. |
+| Okular | Leitor de PDF. |
+| Gwenview | Visualizador de imagens. |
+| VLC | Player de vídeo (instalado via Flatpak). |
+| OBS Studio | Gravação e streaming de tela. |
+
+### Comunicação e produtividade
+
+| Programa | Descrição |
+|---|---|
+| Discord | Comunicação por voz/texto. |
+| Spotify | Música. |
+| LibreOffice | Suíte de escritório (RPM da distro). |
+| KMail / Kontact | E-mail e PIM do KDE. |
+| Bitwarden | Gerenciador de senhas (Flatpak, autostart). |
+
+### Desenvolvimento e infra
+
+| Programa | Descrição |
+|---|---|
+| Docker + Podman | Contêineres. |
+| DBeaver | Cliente de banco de dados (SQL Server, PostgreSQL). |
+| uv | Gerenciador de pacotes/ambientes Python. |
+| FortiClient | VPN corporativa (obrigatória no trabalho). |
+| OneDrive + OneDrive Tray | Sincronização com o OneDrive (autostart). |
+| cloudflared | Túnel Cloudflare — usado no acesso SSH ao servidor `rocky`. |
+
+### CAD e áudio
+
+| Programa | Descrição |
+|---|---|
+| FreeCAD | CAD 3D (Flatpak, com MCP próprio). |
+| Audacity | Edição de áudio. |
+| Bottles | Execução de aplicações Windows via Wine. |
+
+### Agentes de IA e MCP
+
+| Programa | Descrição |
+|---|---|
+| Command Code | Agente de terminal principal. |
+| Claude Code | Agente de terminal. |
+| OpenAI Codex | Agente de terminal. |
+| FreeCAD MCP | Servidor MCP para pilotar o FreeCAD. |
+| Pen (pen.dev) | Servidor MCP de design. |
+
+### Scripts pessoais (`~/.local/bin`)
+
+| Script | Descrição |
+|---|---|
+| `anatel-rdp` | Acesso remoto corporativo via FreeRDP. |
+| `reset-forticlient` | Reseta o cliente de VPN. |
+| `clima` | Previsão do tempo (Open-Meteo) para Terra Nova/PE. |
+| `connect-ollama-local` | Túnel SSH para o Ollama do desktop. |
+| `cheatsheet` | Índice dos comandos personalizados. |
+| `puxar-backup.sh` | Sincroniza backups. |
+| `ydotoold-*` | Controle do daemon ydotool (automação de teclado/mouse). |
+
+---
+
 ## Roadmap
 
 - [ ] `script-windows.ps1` — versão para PowerShell / Windows Terminal.

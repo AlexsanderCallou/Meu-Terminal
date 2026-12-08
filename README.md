@@ -189,69 +189,49 @@ funciona normalmente, porque a renderização acontece do seu lado.
 
 ---
 
-## Inventário completo da minha máquina (referência)
+## Outros programas CLI que uso
 
-Além do que o script instala, este é o conjunto de programas que uso no dia a
-dia — fica aqui como documentação do ambiente. O script **não** instala os itens
-desta seção (são de contexto/uso pessoal).
+Além do que o script instala/configura, também uso no terminal — ficam fora do
+script por serem de contexto/uso pessoal.
 
-### Editores e IDEs
-
-| Programa | Descrição |
-|---|---|
-| VS Code | Editor principal (extensões: Python, SQL Server, PostgreSQL, .NET, Docker, Todo Tree). |
-| Neovim + LazyVim | Editor de terminal (já coberto pelo script). |
-| Kate / KWrite | Editores leves do KDE. |
-
-### Navegação, arquivos e mídia
+### Editores de texto
 
 | Programa | Descrição |
 |---|---|
-| Google Chrome | Navegador principal. |
-| Dolphin | Gerenciador de arquivos do KDE. |
-| Okular | Leitor de PDF. |
-| Gwenview | Visualizador de imagens. |
-| VLC | Player de vídeo (instalado via Flatpak). |
-| OBS Studio | Gravação e streaming de tela. |
+| nano | Editor de texto simples, direto no terminal. |
+| Neovim + LazyVim | Editor de terminal (já coberto pelo script acima). |
 
-### Comunicação e produtividade
+### Acesso remoto e rede
 
 | Programa | Descrição |
 |---|---|
-| Discord | Comunicação por voz/texto. |
-| Spotify | Música. |
-| LibreOffice | Suíte de escritório (RPM da distro). |
-| KMail / Kontact | E-mail e PIM do KDE. |
-| Bitwarden | Gerenciador de senhas (Flatpak, autostart). |
-
-### Desenvolvimento e infra
-
-| Programa | Descrição |
-|---|---|
-| Docker + Podman | Contêineres. |
-| DBeaver | Cliente de banco de dados (SQL Server, PostgreSQL). |
-| uv | Gerenciador de pacotes/ambientes Python. |
-| FortiClient | VPN corporativa (obrigatória no trabalho). |
-| OneDrive + OneDrive Tray | Sincronização com o OneDrive (autostart). |
+| ssh / scp | Acesso remoto e cópia de arquivos entre máquinas. |
+| curl / wget | Requisições HTTP e downloads. |
+| dig | Consultas DNS. |
 | cloudflared | Túnel Cloudflare — usado no acesso SSH ao servidor `rocky`. |
 
-### CAD e áudio
+### Desenvolvimento
 
 | Programa | Descrição |
 |---|---|
-| FreeCAD | CAD 3D (Flatpak, com MCP próprio). |
-| Audacity | Edição de áudio. |
-| Bottles | Execução de aplicações Windows via Wine. |
+| docker / podman | Contêineres. |
+| uv | Gerenciador de pacotes/ambientes Python. |
+| node / npm | Node.js (via asdf). |
+| python3 | Interpretador Python. |
 
-### Agentes de IA e MCP
+### Segredos
+
+| Programa | Descrição |
+|---|---|
+| secret-tool | Leitura/gravação de segredos no keyring (freedesktop). |
+
+### Agentes de IA (CLI)
 
 | Programa | Descrição |
 |---|---|
 | Command Code | Agente de terminal principal. |
 | Claude Code | Agente de terminal. |
 | OpenAI Codex | Agente de terminal. |
-| FreeCAD MCP | Servidor MCP para pilotar o FreeCAD. |
-| Pen (pen.dev) | Servidor MCP de design. |
 
 ### Scripts pessoais (`~/.local/bin`)
 

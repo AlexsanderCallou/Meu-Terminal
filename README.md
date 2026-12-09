@@ -42,28 +42,15 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 ## Pré-requisitos
 
-Antes de rodar, garanta que a máquina tem:
+- **`sudo`** — para instalar pacotes do sistema; teu usuário no grupo `wheel`
+  (Fedora/RHEL) ou `sudo` (Debian/Ubuntu).
+- **Perfil desktop:** o script instala o **Ghostty** e a **fonte**
+  `D2KodingLigature Nerd Font Mono` automaticamente. Onde a distro não empacota
+  o Ghostty (ex.: Debian/Ubuntu antigos), ele usa o **Snap** como fallback —
+  tenha o `snapd` instalado para esse caso.
 
-1. **Acesso sudo** — o script instala pacotes do sistema via `sudo`. Teu usuário
-   precisa estar no grupo `wheel` (Fedora/Rocky/RHEL) ou `sudo` (Debian/Ubuntu).
-
-   ```bash
-   groups   # confere se aparece wheel ou sudo
-   ```
-
-2. **Conexão com a internet** — para baixar pacotes e clonar repositórios
-   (o script checa a resolução de `github.com` antes de começar).
-
-3. **Uma distro suportada** — Fedora, Rocky/Alma/RHEL, Debian/Ubuntu, Arch ou
-   openSUSE. A detecção é automática.
-
-4. **Perfil desktop — Ghostty instalado** — o script só *configura* o Ghostty;
-   ele não instala o emulador. Instale antes (repositório oficial, DNF ou Flatpak).
-
-5. **Perfil desktop — fonte Nerd Font** — a fonte `D2KodingLigature Nerd Font Mono`
-   precisa estar em `~/.local/share/fonts`. O script apenas avisa se não achar.
-
-> No perfil `server` (headless) os itens 4 e 5 não se aplicam.
+Distros suportadas, detectadas automaticamente: Fedora, Rocky/Alma/RHEL,
+Debian/Ubuntu, Arch, openSUSE.
 
 ---
 

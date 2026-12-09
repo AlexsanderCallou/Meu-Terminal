@@ -699,21 +699,83 @@ shell-integration = zsh
 EOF
 }
 
+# Ghostty pode estar no PATH ou só como binário do Snap (/snap/bin).
+have_ghostty() { have ghostty || [ -x /snap/bin/ghostty ]; }
+
+# Instala o Ghostty: 1) pacote da distro; 2) fallback Snap (snapd é
+# pré-requisito pra esse caso — o script não instala o snapd sozinho).
+# O projeto não publica binário universal pro Linux, então é só isso.
+install_ghostty() {
+  have_ghostty && { info "Ghostty já instalado"; return 0; }
+  info "Instalando o Ghostty"
+  case "$PKG" in
+    dnf)
+      # No Fedora o Ghostty vem do COPR scottames/ghostty (não do repo oficial).
+      if grep -qi '^ID=fedora' /etc/os-release 2>/dev/null; then
+        info "habilitando o COPR scottames/ghostty"
+        as_root dnf install -y 'dnf-command(copr)' || true
+        as_root dnf copr enable -y scottames/ghostty || true
+      fi
+      as_root dnf install -y ghostty || true ;;
+    pacman) as_root pacman -S --needed --noconfirm ghostty || true ;;
+    zypper) as_root zypper --non-interactive install ghostty || true ;;
+    apt)    as_root apt-get install -y ghostty || true ;;
+  esac
+  if have_ghostty; then info "Ghostty instalado (via $PKG)"; return 0; fi
+
+  if have snap; then
+    info "sem pacote de Ghostty no $PKG; tentando via Snap"
+    as_root snap install ghostty --classic || true
+    if have_ghostty; then info "Ghostty instalado (via Snap)"; return 0; fi
+    warn "falhou instalar o Ghostty via Snap"
+  else
+    warn "Ghostty não está empacotado no seu $PKG e o 'snap' não existe."
+    warn "Instale o snapd (pré-requisito do fallback) e rode de novo, ou"
+    warn "instale o Ghostty manualmente: https://ghostty.org/docs/install/binary"
+  fi
+  return 1
+}
+
+# Baixa e instala a D2Koding Nerd Font em ~/.local/share/fonts (user-space).
+install_font() {
+  if fc-list 2>/dev/null | grep -qi "D2KodingLigature Nerd Font"; then
+    info "Fonte Nerd Font já instalada"
+    return 0
+  fi
+  info "Baixando a fonte D2Koding Nerd Font (nerd-fonts)"
+  local dir="$HOME/.local/share/fonts/MeuTerminal-D2Koding" existed=0 tmpd name got=1
+  [ -d "$dir" ] && existed=1
+  mkdir -p "$dir"
+  tmpd="$(mktemp -d)"
+  # .zip (usa unzip, que está na base) em vez de .tar.xz (exigiria o xz).
+  # O nerd-fonts renomeou D2Coding -> D2Koding; tenta os dois nomes.
+  for name in D2Koding D2Coding; do
+    if curl -fsSL -o "$tmpd/font.zip" \
+         "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/${name}.zip"; then
+      got=0; break
+    fi
+  done
+  if [ "$got" -eq 0 ] && unzip -qo "$tmpd/font.zip" -d "$dir" 2>/dev/null; then
+    fc-cache -f "$HOME/.local/share/fonts" >/dev/null 2>&1 || true
+    info "fonte instalada em $dir"
+    snap_note_created dir "$dir" "$existed"
+  else
+    warn "falhou baixar/instalar a fonte D2Koding; instale manualmente de"
+    warn "https://github.com/ryanoasis/nerd-fonts/releases"
+    [ "$existed" -eq 0 ] && rmdir "$dir" 2>/dev/null || true
+  fi
+  rm -rf "$tmpd"
+}
+
 setup_desktop() {
   step "Desktop: Ghostty + fonte Nerd Font"
-
-  if command -v ghostty >/dev/null 2>&1; then
+  install_ghostty || true   # falha do Ghostty não aborta nem pula a fonte
+  if have_ghostty; then
     write_ghostty_config
   else
-    warn "ghostty não encontrado; instale o Ghostty e rode de novo"
+    warn "Ghostty ausente; pulei a configuração dele por ora"
   fi
-
-  if fc-list 2>/dev/null | grep -qi "D2KodingLigature Nerd Font"; then
-    info "Fonte Nerd Font encontrada"
-  else
-    warn "Fonte 'D2KodingLigature Nerd Font Mono' não encontrada"
-    warn "Instale em ~/.local/share/fonts e rode: fc-cache -f"
-  fi
+  install_font
 }
 
 # ---------------------------------------------------------------------------
@@ -913,7 +975,13 @@ print_report() {
   fi
 
   if [ "$PROFILE" = desktop ]; then
-    for c in ghostty uv cloudflared; do
+    if have_ghostty; then info "ok   : ghostty"; else warn "falta: ghostty"; fi
+    if fc-list 2>/dev/null | grep -qi "D2KodingLigature Nerd Font"; then
+      info "ok   : fonte D2Koding Nerd Font"
+    else
+      warn "falta: fonte D2Koding Nerd Font"
+    fi
+    for c in uv cloudflared; do
       if command -v "$c" >/dev/null 2>&1; then
         info "ok   : $c ($(command -v "$c"))"
       else

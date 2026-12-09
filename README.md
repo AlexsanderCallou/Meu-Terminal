@@ -8,7 +8,8 @@ O objetivo é chegar numa máquina nova (ou num servidor via SSH) e, com um
 comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 <p align="center">
-  <img src="assets/hero.png" alt="Meu Terminal — fastfetch e prompt MTSH (Catppuccin Mocha) no Ghostty" width="820">
+  <img src="assets/demo.gif" alt="Meu Terminal em ação — fastfetch, ls colorido, bat, tmux e Neovim (Catppuccin Mocha) no Ghostty" width="900"><br>
+  <sub>fastfetch · ls colorido · bat · tmux · Neovim — tudo no tema Catppuccin Mocha</sub>
 </p>
 
 > Feito em torno do meu fluxo pessoal: Ghostty + zsh + Oh My Zsh (tema MTSH) +
@@ -22,7 +23,6 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 ## Sumário
 
-- [Vitrine](#vitrine)
 - [Pré-requisitos](#pré-requisitos)
 - [Como usar](#como-usar)
   - [Modos: nova vs adicionar](#modos-nova-vs-adicionar)
@@ -47,36 +47,6 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 - [Windows (`script-windows.ps1`)](#windows-script-windowsps1)
 - [Roadmap](#roadmap)
 - [Notas](#notas)
-
----
-
-## Vitrine
-
-Tudo abaixo é o terminal **de verdade** depois do setup — Ghostty + zsh + Oh My Zsh
-(tema MTSH), fonte D2Koding Nerd e Catppuccin Mocha. Sem mock, sem edição.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="assets/ls.png" alt="Listagem colorida com ls --color no Ghostty"><br>
-      <sub><b>ls colorido</b> — listagem com as cores do shell (sem depender de eza).</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="assets/bat.png" alt="bat com syntax highlight Catppuccin e números de linha"><br>
-      <sub><b>bat</b> — preview com syntax highlight, números de linha e git gutter.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="assets/tmux.png" alt="Sessão tmux com status bar Catppuccin Mocha"><br>
-      <sub><b>tmux</b> — multiplexador com status bar Catppuccin e panes lado a lado.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="assets/nvim.png" alt="Neovim LazyVim com tema Catppuccin Mocha"><br>
-      <sub><b>Neovim</b> — LazyVim + Catppuccin, lualine e números relativos.</sub>
-    </td>
-  </tr>
-</table>
 
 ---
 

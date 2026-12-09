@@ -230,7 +230,6 @@ base_pkg_cmd() {
     "unzip unzip" \
     "zsh zsh" \
     "fzf fzf" \
-    "zoxide zoxide" \
     "rg ripgrep" \
     "jq jq" \
     "tmux tmux" \
@@ -243,10 +242,10 @@ base_pkg_cmd() {
 
 pkg_extra() {
   case "$PKG" in
-    dnf)    echo "fd-find bat fastfetch lazygit gh 7zip bind-utils moby-engine" ;;
-    apt)    echo "fd-find bat fastfetch lazygit gh p7zip-full dnsutils docker.io" ;;
-    pacman) echo "fd bat fastfetch lazygit github-cli p7zip bind docker" ;;
-    zypper) echo "fd bat fastfetch lazygit gh p7zip bind-utils docker" ;;
+    dnf)    echo "fd-find bat fastfetch 7zip bind-utils moby-engine" ;;
+    apt)    echo "fd-find bat fastfetch p7zip-full dnsutils docker.io" ;;
+    pacman) echo "fd bat fastfetch p7zip bind docker" ;;
+    zypper) echo "fd bat fastfetch p7zip bind-utils docker" ;;
   esac
 }
 
@@ -263,6 +262,132 @@ extra_present() {
     moby-engine|docker.io|docker) have docker ;;
     *)                            have "$1" ;;
   esac
+}
+
+# ---------------------------------------------------------------------------
+# Handlers por pacote — para os que o repo nativo não cobre bem (sobretudo na
+# família EL). Cada um tem a MELHOR cadeia pro seu caso; nada de motor universal.
+# Todos são idempotentes (curto-circuitam em `have`) e nunca matam o script.
+# ---------------------------------------------------------------------------
+
+# zoxide: o EPEL 10 não tem build el10. Cadeia: pacote nativo → Snap (se houver)
+# → COPR atim/zoxide (dnf). Obs.: "snap" aqui é o snapd — nada a ver com os
+# snap_* do snapshot/rollback.
+install_zoxide() {
+  have zoxide && { info "já instalado: zoxide"; return 0; }
+  info "Instalando o zoxide"
+
+  case "$PKG" in
+    dnf)    as_root dnf install -y zoxide || true ;;
+    apt)    as_root apt-get install -y zoxide || true ;;
+    pacman) as_root pacman -S --needed --noconfirm zoxide || true ;;
+    zypper) as_root zypper --non-interactive install zoxide || true ;;
+  esac
+  have zoxide && { info "ok: zoxide (via $PKG)"; return 0; }
+
+  if have snap; then
+    info "sem zoxide no $PKG; tentando via Snap"
+    as_root snap install zoxide || true
+    have zoxide && { info "ok: zoxide (via Snap)"; return 0; }
+  fi
+
+  if [ "$PKG" = dnf ]; then
+    info "sem zoxide; tentando via COPR atim/zoxide"
+    as_root dnf install -y 'dnf-command(copr)' || true
+    as_root dnf copr enable -y atim/zoxide || true
+    as_root dnf install -y zoxide || true
+    have zoxide && { info "ok: zoxide (via COPR)"; return 0; }
+  fi
+
+  warn "não consegui instalar o zoxide por nenhum método; seguindo sem ele."
+  return 0
+}
+
+# GitHub CLI (gh): o método recomendado é o repo oficial (cli.github.com), pois
+# o gh nem sempre está — ou está velho — nos repos das distros.
+install_gh() {
+  have gh && { info "já instalado: gh"; return 0; }
+  info "Instalando o GitHub CLI (gh)"
+  local ts; ts="$(date +%Y%m%d-%H%M%S)"
+  case "$PKG" in
+    dnf)
+      local repo=/etc/yum.repos.d/github-cli.repo
+      [ -f "$repo" ] && as_root cp -a "$repo" "$repo.bak-$ts"
+      curl -fsSL https://cli.github.com/packages/rpm/gh-cli.repo | as_root tee "$repo" >/dev/null || true
+      as_root dnf install -y gh || true
+      ;;
+    apt)
+      local key=/etc/apt/keyrings/githubcli-archive-keyring.gpg
+      local src=/etc/apt/sources.list.d/github-cli.list
+      as_root mkdir -p /etc/apt/keyrings
+      [ -f "$src" ] && as_root cp -a "$src" "$src.bak-$ts"
+      curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | as_root tee "$key" >/dev/null || true
+      as_root chmod go+r "$key" || true
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=$key] https://cli.github.com/packages stable main" \
+        | as_root tee "$src" >/dev/null || true
+      as_root apt-get update -y || true
+      as_root apt-get install -y gh || true
+      ;;
+    pacman) as_root pacman -S --needed --noconfirm github-cli || true ;;
+    zypper) as_root zypper --non-interactive install gh || true ;;
+  esac
+  have gh && { info "ok: gh"; return 0; }
+  warn "não consegui instalar o gh; seguindo sem ele."
+  return 0
+}
+
+# lazygit: raramente está no repo nativo (EL não tem). Cadeia: nativo → COPR
+# atim/lazygit (dnf) → binário oficial do release do GitHub em ~/.local/bin.
+install_lazygit() {
+  have lazygit && { info "já instalado: lazygit"; return 0; }
+  info "Instalando o lazygit"
+
+  case "$PKG" in
+    apt)    as_root apt-get install -y lazygit || true ;;
+    pacman) as_root pacman -S --needed --noconfirm lazygit || true ;;
+    zypper) as_root zypper --non-interactive install lazygit || true ;;
+    dnf)
+      as_root dnf install -y lazygit || true
+      have lazygit || {
+        info "sem lazygit; tentando via COPR atim/lazygit"
+        as_root dnf install -y 'dnf-command(copr)' || true
+        as_root dnf copr enable -y atim/lazygit || true
+        as_root dnf install -y lazygit || true
+      }
+      ;;
+  esac
+  have lazygit && { info "ok: lazygit (via pacote)"; return 0; }
+
+  # Fallback: release oficial do GitHub -> ~/.local/bin (user-space, sem root).
+  local arch
+  case "$(uname -m)" in
+    x86_64)  arch="x86_64" ;;
+    aarch64) arch="arm64" ;;
+    armv*)   arch="armv6" ;;
+    *)       warn "arch $(uname -m) sem binário de lazygit; seguindo sem ele."; return 0 ;;
+  esac
+  info "sem pacote de lazygit; tentando o release oficial (~/.local/bin)"
+  ensure_local_bin
+  local json ver
+  json="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazygit/releases/latest || true)"
+  ver="$(printf '%s' "$json" | grep -oE '"tag_name": *"v[0-9.]+"' | grep -oE 'v[0-9.]+' | head -n1 || true)"
+  if [ -z "$ver" ]; then
+    warn "não obtive a versão do lazygit; seguindo sem ele."
+    return 0
+  fi
+  local tmp url existed=0
+  tmp="$(mktemp -d)"
+  url="https://github.com/jesseduffield/lazygit/releases/download/${ver}/lazygit_${ver#v}_Linux_${arch}.tar.gz"
+  [ -e "$HOME/.local/bin/lazygit" ] && existed=1
+  if curl -fsSL "$url" -o "$tmp/lazygit.tar.gz" && tar -xzf "$tmp/lazygit.tar.gz" -C "$tmp" lazygit; then
+    install -m 0755 "$tmp/lazygit" "$HOME/.local/bin/lazygit"
+    snap_note_created bin "$HOME/.local/bin/lazygit" "$existed"
+    info "ok: lazygit (via release ${ver})"
+  else
+    warn "falhou baixar/extrair o lazygit; seguindo sem ele."
+  fi
+  rm -rf "$tmp"
+  return 0
 }
 
 install_packages() {
@@ -305,12 +430,27 @@ install_packages() {
   done < <(base_pkg_cmd)
 
   if [ -n "$missing" ]; then
+    # Tenta o lote de uma vez (rápido no caso comum). Se falhar — p.ex. um pacote
+    # não existe no repo desta distro —, cai pro modo um-a-um para NÃO abortar o
+    # resto nem matar o script (set -euo pipefail), igual ao loop de extras.
+    local batch_ok=1 p
     case "$PKG" in
-      dnf)    as_root dnf install -y $missing ;;
-      apt)    as_root apt-get install -y $missing ;;
-      pacman) as_root pacman -S --needed --noconfirm $missing ;;
-      zypper) as_root zypper --non-interactive install $missing ;;
+      dnf)    as_root dnf install -y $missing || batch_ok=0 ;;
+      apt)    as_root apt-get install -y $missing || batch_ok=0 ;;
+      pacman) as_root pacman -S --needed --noconfirm $missing || batch_ok=0 ;;
+      zypper) as_root zypper --non-interactive install $missing || batch_ok=0 ;;
     esac
+    if [ "$batch_ok" -eq 0 ]; then
+      warn "lote base falhou; instalando um a um (algum pacote pode não existir no repo)"
+      for p in $missing; do
+        case "$PKG" in
+          dnf)    as_root dnf install -y "$p" && info "ok: $p" || warn "indisponível no dnf: $p" ;;
+          apt)    as_root apt-get install -y "$p" && info "ok: $p" || warn "indisponível no apt: $p" ;;
+          pacman) as_root pacman -S --needed --noconfirm "$p" && info "ok: $p" || warn "indisponível no pacman: $p" ;;
+          zypper) as_root zypper --non-interactive install "$p" && info "ok: $p" || warn "indisponível no zypper: $p" ;;
+        esac
+      done
+    fi
   else
     info "pacotes base já todos instalados"
   fi
@@ -329,6 +469,11 @@ install_packages() {
       zypper) as_root zypper --non-interactive install "$pkg" && info "ok: $pkg" || warn "indisponível no zypper: $pkg" ;;
     esac
   done
+
+  # Pacotes com tratamento específico (fora do repo nativo em parte das distros).
+  install_zoxide
+  install_gh
+  install_lazygit
 
   # wl-clipboard: só faz sentido em Wayland (wl-copy/wl-paste).
   if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then

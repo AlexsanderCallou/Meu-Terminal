@@ -460,7 +460,14 @@ write_zshrc() {
   if [ "$ADD_MODE" = 1 ] && [ -n "$SNAPSHOT_DIR" ] && [ -f "$SNAPSHOT_DIR/files$dst" ]; then
     local orig="$SNAPSHOT_DIR/files$dst" local_f="$HOME/.zshrc.local" std personal
     std="$(mktemp)"; zshrc_template > "$std"
-    personal="$(grep -vxF -f "$std" "$orig" 2>/dev/null || true)"
+    # Linhas que estão no SEU .zshrc e não no template, descartando: linhas em
+    # branco, comentários, e o que o template já cobre (framework do OMZ, PATH,
+    # fzf/zoxide, histórico) — para o .zshrc.local ficar só com o que é seu.
+    personal="$(grep -vxF -f "$std" "$orig" 2>/dev/null \
+      | grep -vE '^[[:space:]]*(#.*)?$' \
+      | grep -vE '^(export ZSH=|ZSH_THEME=|MTSH_|HISTFILE=|HISTSIZE=|SAVEHIST=|typeset -U path|path=\(|zstyle |source "\$ZSH/oh-my-zsh\.sh")' \
+      | grep -vE 'fzf --zsh|zoxide init|COMMANDCODE_CLIPBOARD_NO_NATIVE' \
+      || true)"
     rm -f "$std"
     if [ -n "$personal" ]; then
       if [ -e "$local_f" ]; then

@@ -272,7 +272,7 @@ install_packages() {
     dnf)
       case "$DISTRO_ID" in
         rocky|almalinux|centos|rhel)
-          if dnf repolist --enabled 2>/dev/null | grep -qi epel; then
+          if dnf repolist --enabled 2>/dev/null | grep -i epel >/dev/null; then
             info "EPEL já habilitado"
           else
             info "Habilitando EPEL (RHEL-family)"
@@ -864,7 +864,7 @@ install_ghostty() {
 
 # Baixa e instala a D2Koding Nerd Font em ~/.local/share/fonts (user-space).
 install_font() {
-  if fc-list 2>/dev/null | grep -qi "D2KodingLigature Nerd Font"; then
+  if fc-list 2>/dev/null | grep -i "D2KodingLigature Nerd Font" >/dev/null; then
     info "Fonte Nerd Font já instalada"
     return 0
   fi
@@ -944,7 +944,7 @@ setup_asdf() {
   export ASDF_DATA_DIR="${ASDF_DATA_DIR:-$HOME/.asdf}"
   local asdf_data_existed=0; [ -d "$ASDF_DATA_DIR" ] && asdf_data_existed=1
 
-  if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
+  if ! asdf plugin list 2>/dev/null | grep -x nodejs >/dev/null; then
     asdf plugin add nodejs || warn "falhou adicionar o plugin nodejs"
   fi
   if asdf install nodejs latest; then
@@ -1036,7 +1036,7 @@ setup_git() {
   if have gh; then
     local gh_bin; gh_bin="$(command -v gh)"
     if git config --global --get-all "credential.https://github.com.helper" 2>/dev/null \
-         | grep -q "gh auth git-credential"; then
+         | grep "gh auth git-credential" >/dev/null; then
       info "helper de credencial do gh já configurado"
     else
       _gc_snap
@@ -1102,7 +1102,7 @@ print_report() {
 
   if [ "$PROFILE" = desktop ]; then
     if have_ghostty; then info "ok   : ghostty"; else warn "falta: ghostty"; fi
-    if fc-list 2>/dev/null | grep -qi "D2KodingLigature Nerd Font"; then
+    if fc-list 2>/dev/null | grep -i "D2KodingLigature Nerd Font" >/dev/null; then
       info "ok   : fonte D2Koding Nerd Font"
     else
       warn "falta: fonte D2Koding Nerd Font"

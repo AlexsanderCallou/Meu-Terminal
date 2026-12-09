@@ -826,10 +826,10 @@ write_ghostty_tabs_css() {
   mkdir -p "$(dirname "$css")"
   write_if_changed "$css" <<'EOF'
 /* Ghostty — barra de abas no rodapé como lista crua (gerado pelo Meu Terminal)
- * Fundo = padrão do Ghostty (#282c34) com background-opacity = 0.95.
+ * Fundo = padrão do Ghostty (#282c34), opaco (background-opacity = 1).
  * Se você usar um tema, ajuste o rgba() abaixo para o fundo do seu tema. */
 tabbar {
-  background-color: rgba(40, 44, 52, 0.95);
+  background-color: rgba(40, 44, 52, 1);
   box-shadow: none;
   border: none;
   color: inherit;
@@ -905,7 +905,7 @@ toolbarview > .bottom-bar:backdrop > windowhandle {
   filter: none;
 }
 tabbar:backdrop {
-  background-color: rgba(40, 44, 52, 0.95);
+  background-color: rgba(40, 44, 52, 1);
   color: var(--headerbar-fg-color);
 }
 tabbar .box:backdrop {
@@ -947,7 +947,7 @@ font-feature = +calt
 scrollback-limit-bytes = 50000000
 window-padding-x = 8
 window-padding-y = 8
-background-opacity = 0.95
+background-opacity = 1
 window-decoration = none
 gtk-titlebar = true
 

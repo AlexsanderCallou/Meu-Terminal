@@ -16,6 +16,7 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 - [Pré-requisitos](#pré-requisitos)
 - [Como usar](#como-usar)
+  - [Modos: nova vs adicionar](#modos-nova-vs-adicionar)
   - [Rollback](#rollback)
 - [Perfis: desktop vs servidor](#perfis-desktop-vs-servidor)
 - [Programas instalados e configurados](#programas-instalados-e-configurados)
@@ -78,20 +79,36 @@ cd Meu-Terminal
 bash script-linux.sh
 
 # Ou escolhe explicitamente a ação e/ou o perfil
-bash script-linux.sh install desktop   # instala, máquina com GUI
-bash script-linux.sh install server    # instala, servidor headless / via SSH
-bash script-linux.sh rollback          # desfaz a última instalação
+bash script-linux.sh install desktop   # instalação nova, máquina com GUI
+bash script-linux.sh add desktop        # adiciona às configs existentes
+bash script-linux.sh server             # servidor headless / via SSH
+bash script-linux.sh rollback           # desfaz a última instalação
 ```
 
 Argumentos (todos opcionais, em qualquer ordem):
 
 | Argumento | Efeito |
 |------|--------|
-| `install` | Instala/configura o terminal (padrão). |
+| `install` | **Instalação nova**: gera os configs no padrão do script (sobrescreve, com backup). Ideal para máquina nova ou resetar ao padrão. Padrão. |
+| `add` | **Adicionar às existentes**: não sobrescreve configs que já existem; no `~/.zshrc`, move as suas linhas próprias para `~/.zshrc.local`. Ver [Modos](#modos-nova-vs-adicionar). |
 | `rollback` | Desfaz a última instalação (ver seção [Rollback](#rollback)). |
 | `desktop` | Força o perfil desktop (Ghostty + checagem de fonte). |
 | `server` | Força o perfil headless (sem Ghostty, sem fontes). |
 | `--asdf` | Também instala o asdf + Node.js. |
+
+Sem ação, num terminal interativo, o script mostra um menu (nova / adicionar /
+rollback).
+
+### Modos: nova vs adicionar
+
+| | **install** (nova) | **add** (adicionar) |
+|---|---|---|
+| Configs que já existem (`.tmux.conf`, Ghostty, plugins nvim) | sobrescreve (com backup) | **mantém** como estão |
+| `~/.zshrc` | regrava no padrão (com backup) | regrava no padrão, mas move suas linhas próprias para `~/.zshrc.local` |
+| `~/.zshrc.local` | — | carregado no fim do `.zshrc`; o script **nunca** o sobrescreve |
+
+Use **install** numa máquina nova (ou para voltar ao padrão) e **add** numa
+máquina que já tem as suas personalizações e você não quer perdê-las.
 
 O script é **idempotente**: pode rodar de novo sem duplicar nada. Arquivos que
 já existiam são preservados como backup `*.bak-<timestamp>`.

@@ -17,19 +17,23 @@ set -euo pipefail
 
 PROFILE=""
 WITH_ASDF=0
-ACTION=""                                     # install | rollback (vazio => wizard)
+ACTION=""                                     # install | add | rollback (vazio => wizard)
+ADD_MODE=0                                     # 1 = "adicionar às existentes" (não sobrescreve)
 SNAPSHOT_ROOT="$HOME/.local/share/meu-terminal/snapshots"
 SNAPSHOT_DIR=""                               # definido em snap_begin (na instalação)
 MANIFEST=""                                   # $SNAPSHOT_DIR/manifest.tsv
 
 usage() {
   cat <<'EOF'
-Uso: bash script-linux.sh [install|rollback] [desktop|server] [--asdf]
+Uso: bash script-linux.sh [install|add|rollback] [desktop|server] [--asdf]
 
-  install   instala/configura o terminal (padrão)
-  rollback  desfaz a última instalação — restaura os arquivos de config ao
-            estado anterior e remove SÓ o que o script criou.
-            NÃO desinstala pacotes de sistema (dnf/apt/etc.).
+  install   instalação nova — gera os configs no padrão do script (sobrescreve,
+            com backup). Ideal para máquina nova ou para resetar ao padrão.
+  add       adicionar às existentes — aplica o setup SEM destruir o que você já
+            tem: não sobrescreve configs existentes e, no ~/.zshrc, move as suas
+            linhas próprias para ~/.zshrc.local (que o script nunca toca).
+  rollback  desfaz a última instalação — restaura os arquivos ao estado anterior
+            e remove SÓ o que o script criou. NÃO desinstala pacotes de sistema.
   desktop   força o perfil desktop (Ghostty + fonte Nerd Font)
   server    força o perfil servidor (headless, sem Ghostty)
   --asdf    instala também o asdf + Node.js (opcional)
@@ -40,10 +44,12 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    install|rollback) ACTION="$1" ;;
-    desktop|server)   PROFILE="$1" ;;
-    --asdf)           WITH_ASDF=1 ;;
-    -h|--help)        usage; exit 0 ;;
+    install|nova)         ACTION="install" ;;
+    add|adicionar|merge)  ACTION="add" ;;
+    rollback)             ACTION="rollback" ;;
+    desktop|server)       PROFILE="$1" ;;
+    --asdf)               WITH_ASDF=1 ;;
+    -h|--help)            usage; exit 0 ;;
     *) echo "Argumento desconhecido: $1" >&2; usage; exit 2 ;;
   esac
   shift
@@ -359,8 +365,15 @@ install_packages() {
 # ---------------------------------------------------------------------------
 # Shell (zsh)
 # ---------------------------------------------------------------------------
-write_zshrc() {
-  write_if_changed "$HOME/.zshrc" <<'EOF'
+# No modo "adicionar", mantém intacto um arquivo de config que já existe.
+add_mode_keep() {  # retorna 0 (pular/manter) se ADD_MODE e o arquivo já existe
+  [ "$ADD_MODE" = 1 ] && [ -e "$1" ]
+}
+
+# Conteúdo padrão do ~/.zshrc (portátil, sem segredos). No fim, carrega o
+# ~/.zshrc.local, onde ficam as configurações pessoais de cada máquina.
+zshrc_template() {
+  cat <<'EOF'
 # ~/.zshrc — gerado pelo Meu Terminal (script-linux.sh)
 
 export ZSH="$HOME/.oh-my-zsh"
@@ -432,7 +445,41 @@ clone() {
     command git clone "$@"
   fi
 }
+
+# Configurações pessoais desta máquina — o script NUNCA sobrescreve este arquivo.
+[ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
 EOF
+}
+
+write_zshrc() {
+  local dst="$HOME/.zshrc"
+
+  # Modo "adicionar": preserva as suas linhas próprias (as que não fazem parte
+  # do template) em ~/.zshrc.local, que o template carrega no fim. A fonte é a
+  # cópia do seu .zshrc ORIGINAL guardada no snapshot (antes do Oh My Zsh mexer).
+  if [ "$ADD_MODE" = 1 ] && [ -n "$SNAPSHOT_DIR" ] && [ -f "$SNAPSHOT_DIR/files$dst" ]; then
+    local orig="$SNAPSHOT_DIR/files$dst" local_f="$HOME/.zshrc.local" std personal
+    std="$(mktemp)"; zshrc_template > "$std"
+    personal="$(grep -vxF -f "$std" "$orig" 2>/dev/null || true)"
+    rm -f "$std"
+    if [ -n "$personal" ]; then
+      if [ -e "$local_f" ]; then
+        snap_save_original "$local_f"; snap_mark modified file "$local_f"
+        personal="$(printf '%s\n' "$personal" | grep -vxF -f "$local_f" 2>/dev/null || true)"
+      else
+        snap_mark created file "$local_f"
+      fi
+      if [ -n "$personal" ]; then
+        {
+          printf '\n# --- linhas pessoais preservadas pelo meu-terminal (%s) ---\n' "$(date +%Y-%m-%d)"
+          printf '%s\n' "$personal"
+        } >> "$local_f"
+        info "linhas pessoais preservadas em $local_f"
+      fi
+    fi
+  fi
+
+  write_if_changed "$dst" < <(zshrc_template)
 }
 
 setup_shell() {
@@ -499,6 +546,9 @@ setup_shell() {
 # tmux
 # ---------------------------------------------------------------------------
 write_tmux_conf() {
+  if add_mode_keep "$HOME/.tmux.conf"; then
+    info "mantido (modo adicionar): ~/.tmux.conf"; return
+  fi
   write_if_changed "$HOME/.tmux.conf" <<'EOF'
 # ~/.tmux.conf — gerado pelo Meu Terminal (Catppuccin Mocha)
 
@@ -540,6 +590,9 @@ setup_tmux() {
 # Neovim / LazyVim
 # ---------------------------------------------------------------------------
 write_lazyvim_colorscheme() {
+  if add_mode_keep "$HOME/.config/nvim/lua/plugins/colorscheme.lua"; then
+    info "mantido (modo adicionar): nvim colorscheme.lua"; return
+  fi
   mkdir -p "$HOME/.config/nvim/lua/plugins"
   write_if_changed "$HOME/.config/nvim/lua/plugins/colorscheme.lua" <<'EOF'
 return {
@@ -562,6 +615,9 @@ EOF
 
 # Picker de projetos do snacks.nvim apontando para ~/Projects (e variações).
 write_lazyvim_projects() {
+  if add_mode_keep "$HOME/.config/nvim/lua/plugins/projects.lua"; then
+    info "mantido (modo adicionar): nvim projects.lua"; return
+  fi
   mkdir -p "$HOME/.config/nvim/lua/plugins"
   write_if_changed "$HOME/.config/nvim/lua/plugins/projects.lua" <<'EOF'
 return {
@@ -608,6 +664,9 @@ setup_nvim() {
 # Desktop (Ghostty)
 # ---------------------------------------------------------------------------
 write_ghostty_config() {
+  if add_mode_keep "$HOME/.config/ghostty/config"; then
+    info "mantido (modo adicionar): ~/.config/ghostty/config"; return
+  fi
   mkdir -p "$HOME/.config/ghostty"
   local zsh_path; zsh_path="$(command -v zsh || echo /usr/bin/zsh)"
   write_if_changed "$HOME/.config/ghostty/config" <<EOF
@@ -866,7 +925,11 @@ print_report() {
 # Instalação
 # ---------------------------------------------------------------------------
 do_install() {
-  step "Meu Terminal — instalação"
+  if [ "$ADD_MODE" = 1 ]; then
+    step "Meu Terminal — instalação (modo: adicionar às existentes)"
+  else
+    step "Meu Terminal — instalação (modo: nova)"
+  fi
   detect_distro
   detect_profile
   info "Distro: $DISTRO_NAME ($DISTRO_ID) | Gerenciador: $PKG | Perfil: $PROFILE"
@@ -974,13 +1037,15 @@ choose_action() {
     return 0
   fi
   printf "\n  O que deseja fazer?\n"
-  printf "    [1] Instalar/configurar o terminal\n"
-  printf "    [2] Rollback (desfazer a última instalação)\n"
+  printf "    [1] Instalação nova          (gera os configs no padrão; sobrescreve, com backup)\n"
+  printf "    [2] Adicionar às existentes  (não sobrescreve; preserva seus extras em ~/.zshrc.local)\n"
+  printf "    [3] Rollback                 (desfazer a última instalação)\n"
   printf "  Escolha [1]: "
   local ans; IFS= read -r ans || ans=""
   case "$ans" in
-    2|rollback) ACTION="rollback" ;;
-    *)          ACTION="install" ;;
+    2|add|adicionar) ACTION="add" ;;
+    3|rollback)      ACTION="rollback" ;;
+    *)               ACTION="install" ;;
   esac
 }
 
@@ -990,7 +1055,8 @@ main() {
   choose_action
   case "$ACTION" in
     rollback) do_rollback ;;
-    *)        do_install ;;
+    add)      ADD_MODE=1; do_install ;;
+    *)        ADD_MODE=0; do_install ;;
   esac
 }
 

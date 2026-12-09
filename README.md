@@ -7,6 +7,10 @@ busca/navegação, multiplexador, editor, git e utilitários — em qualquer dis
 O objetivo é chegar numa máquina nova (ou num servidor via SSH) e, com um
 comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
+<p align="center">
+  <img src="assets/mtsh-prompt.png" alt="Meu Terminal — prompt MTSH com Catppuccin Mocha" width="820">
+</p>
+
 > Feito em torno do meu fluxo pessoal: Ghostty + zsh + Oh My Zsh (tema MTSH) +
 > tmux + Neovim (LazyVim) + Catppuccin Mocha. Mas é 100% editável.
 

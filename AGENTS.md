@@ -9,6 +9,13 @@ Este repo mantém o setup portátil do terminal do Alexsander. O alvo principal 
 `script-linux.sh`: um script bash único, idempotente e **sem segredos**, que
 configura o ambiente CLI em qualquer distro Linux.
 
+Há também o `script-windows.ps1` (PowerShell 7 + Windows Terminal + oh-my-posh),
+que **espelha** a lógica do Linux: mesmo wizard instalar / adicionar / rollback,
+mesma filosofia (idempotente, sem segredos, backups com timestamp). Equivalências:
+zsh→pwsh, Oh My Zsh/MTSH→oh-my-posh (Catppuccin Mocha), `~/.zshrc.local`→
+`Microsoft.PowerShell_profile.local.ps1`, pacotes→winget (apps) + scoop (CLI).
+`tmux` fica de fora no Windows (não é nativo).
+
 ## Regras ao editar
 
 - Bash puro (não `zsh`). Pode usar `bash`; evite depender de binários que o próprio script ainda não instalou.
@@ -35,3 +42,9 @@ configura o ambiente CLI em qualquer distro Linux.
 bash -n script-linux.sh          # sintaxe
 bash script-linux.sh server      # teste headless (num container/VM)
 ```
+
+Windows (dá pra validar sem Windows): `PSScriptAnalyzer` + o parser do PowerShell
+localmente (pwsh user-space serve), e o workflow `.github/workflows/windows.yml`
+roda o script de verdade no `windows-latest`. Lint configurado em
+`PSScriptAnalyzerSettings.psd1`; o `.ps1` é salvo em **UTF-8 com BOM** (pro 5.1
+ler os acentos).

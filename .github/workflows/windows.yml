@@ -1,0 +1,53 @@
+name: windows
+
+on:
+  push:
+    paths:
+      - 'script-windows.ps1'
+      - 'PSScriptAnalyzerSettings.psd1'
+      - '.github/workflows/windows.yml'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sintaxe (parser)
+        shell: pwsh
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "$PWD/script-windows.ps1", [ref]$null, [ref]$errs) | Out-Null
+          if ($errs) {
+            $errs | ForEach-Object { Write-Host "::error::$($_.Extent.StartLineNumber): $($_.Message)" }
+            exit 1
+          }
+          Write-Host "sintaxe OK"
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $r = Invoke-ScriptAnalyzer -Path ./script-windows.ps1 -Settings ./PSScriptAnalyzerSettings.psd1
+          if ($r) { $r | Format-Table -AutoSize | Out-String | Write-Host }
+          if ($r | Where-Object { $_.Severity -in 'Error', 'Warning' }) {
+            Write-Host "::error::PSScriptAnalyzer encontrou problemas"
+            exit 1
+          }
+          Write-Host "lint OK"
+
+  smoke:
+    runs-on: windows-latest
+    needs: lint
+    continue-on-error: true   # winget/scoop em CI são instáveis; é só sinal
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalação (smoke test)
+        shell: pwsh
+        env:
+          CI: 'true'
+        run: ./script-windows.ps1 -Action install

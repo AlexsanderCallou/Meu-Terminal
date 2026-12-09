@@ -10,6 +10,10 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 > Feito em torno do meu fluxo pessoal: Ghostty + zsh + Oh My Zsh (tema MTSH) +
 > tmux + Neovim (LazyVim) + Catppuccin Mocha. Mas é 100% editável.
 
+> **Windows:** há um equivalente, o [`script-windows.ps1`](#windows-script-windowsps1)
+> — PowerShell 7 + Windows Terminal + oh-my-posh (Catppuccin Mocha), com a mesma
+> lógica de instalar / adicionar / rollback.
+
 ---
 
 ## Sumário
@@ -35,6 +39,7 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 - [Temas e fonte](#temas-e-fonte)
 - [Arquivos de configuração criados](#arquivos-de-configuração-criados)
 - [Por que o servidor não precisa de fontes](#por-que-o-servidor-não-precisa-de-fontes)
+- [Windows (`script-windows.ps1`)](#windows-script-windowsps1)
 - [Roadmap](#roadmap)
 - [Notas](#notas)
 
@@ -341,9 +346,49 @@ script por serem de contexto/uso pessoal.
 
 ---
 
+## Windows (`script-windows.ps1`)
+
+Equivalente do setup para Windows, espelhando o script Linux: mesmo wizard
+**instalar / adicionar / rollback** (snapshot + manifesto), sem admin no dia a dia.
+
+- **Gerenciadores:** `winget` (PowerShell 7, Windows Terminal, oh-my-posh, Git,
+  GitHub CLI) + `scoop` (fd, ripgrep, bat, fzf, jq, zoxide, 7zip, Neovim — em
+  user-space).
+- **Prompt:** oh-my-posh com tema **Catppuccin Mocha** (equivale ao MTSH do zsh;
+  não é Starship nem P10k).
+- **`$PROFILE`:** gera o profile do PowerShell 7 com oh-my-posh, PSReadLine
+  (histórico preditivo), Terminal-Icons, PSFzf (`Ctrl+t`/`Ctrl+r`) e zoxide; suas
+  personalizações ficam em `Microsoft.PowerShell_profile.local.ps1` (nunca
+  sobrescrito — é o par do `~/.zshrc.local`).
+- **Windows Terminal:** faz *merge* no `settings.json` (com backup) adicionando o
+  esquema Catppuccin Mocha, a fonte D2Koding Nerd Font e `pwsh` como perfil padrão.
+- **Fonte:** baixa a **D2Koding Nerd Font** e instala **sem admin**
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts` + registro em `HKCU`).
+- **Neovim + LazyVim + Catppuccin** igual ao Linux.
+- **Fora do escopo:** `tmux` (não é nativo no Windows — só WSL).
+
+Uso (de preferência no PowerShell 7):
+
+```powershell
+# sem argumento: abre o wizard (instalar / adicionar / rollback)
+pwsh -ExecutionPolicy Bypass -File .\script-windows.ps1
+
+# ou explícito
+pwsh -ExecutionPolicy Bypass -File .\script-windows.ps1 install
+pwsh -ExecutionPolicy Bypass -File .\script-windows.ps1 add
+pwsh -ExecutionPolicy Bypass -File .\script-windows.ps1 rollback
+```
+
+> Validação sem ter Windows: `PSScriptAnalyzer` + parser localmente, e um workflow
+> do **GitHub Actions** (`windows-latest`) que roda o script como smoke test.
+> Aparência (fonte/cores) só numa máquina Windows real.
+
+---
+
 ## Roadmap
 
-- [ ] `script-windows.ps1` — versão para PowerShell / Windows Terminal.
+- [x] `script-windows.ps1` — PowerShell 7 + Windows Terminal + oh-my-posh.
+- [ ] Node via `fnm` no Windows (hoje fora do v1).
 
 ---
 

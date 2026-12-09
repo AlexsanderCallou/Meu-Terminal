@@ -1270,6 +1270,40 @@ print_report() {
 # ---------------------------------------------------------------------------
 # Instalação
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# terminfo do Ghostty
+# ---------------------------------------------------------------------------
+# Via SSH o Ghostty exporta TERM=xterm-ghostty; num servidor sem Ghostty essa
+# entrada não existe no terminfo e 'clear'/'tput'/vim/tmux quebram com
+# "unknown terminal type". Criamos um xterm-ghostty que HERDA do xterm-256color
+# em ~/.terminfo (user-space, sem root, sem rede) — o fallback recomendado pela
+# própria doc do Ghostty. Idempotente: se a entrada já existir (p.ex. desktop
+# com Ghostty), não faz nada.
+setup_terminfo() {
+  step "terminfo (xterm-ghostty)"
+  if infocmp xterm-ghostty >/dev/null 2>&1; then
+    info "xterm-ghostty já conhecido; nada a fazer"
+    return 0
+  fi
+  if ! have tic; then
+    warn "'tic' não encontrado (pacote ncurses); pulei o terminfo do Ghostty."
+    return 0
+  fi
+  local x="$HOME/.terminfo/x/xterm-ghostty" g="$HOME/.terminfo/g/ghostty"
+  local ex=0 eg=0
+  [ -e "$x" ] && ex=1
+  [ -e "$g" ] && eg=1
+  if printf 'xterm-ghostty|ghostty|Ghostty (alias -> xterm-256color),\n\tuse=xterm-256color,\n' \
+       | tic -x -o "$HOME/.terminfo" - 2>/dev/null; then
+    snap_note_created file "$x" "$ex"
+    snap_note_created file "$g" "$eg"
+    info "instalado xterm-ghostty -> xterm-256color em ~/.terminfo"
+  else
+    warn "falhou compilar o terminfo do Ghostty com tic; seguindo."
+  fi
+  return 0
+}
+
 do_install() {
   if [ "$ADD_MODE" = 1 ]; then
     step "Meu Terminal — instalação (modo: adicionar às existentes)"
@@ -1283,6 +1317,7 @@ do_install() {
   snap_begin
 
   install_packages
+  setup_terminfo
   setup_shell
   setup_git
   setup_tmux

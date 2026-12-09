@@ -13,7 +13,7 @@ jobs:
   lint:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Sintaxe (parser)
         shell: pwsh
@@ -45,7 +45,7 @@ jobs:
     needs: lint
     continue-on-error: true   # winget/scoop em CI são instáveis; é só sinal
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Instalação (smoke test)
         shell: pwsh
         env:

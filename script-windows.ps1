@@ -585,3 +585,7 @@ switch ($act) {
   'rollback'                             { DoRollback }
   default                                { Die "ação inválida: $act" }
 }
+
+# Sucesso: zera o código de saída (comandos nativos como `git config` ao ler um
+# valor ausente deixam $LASTEXITCODE != 0 e o pwsh em CI propagaria isso).
+exit 0

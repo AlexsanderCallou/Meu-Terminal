@@ -30,6 +30,7 @@ zsh→pwsh, Oh My Zsh/MTSH→oh-my-posh (Catppuccin Mocha), `~/.zshrc.local`→
 ## Convenções do usuário (taste)
 
 - Terminal: **Ghostty** (desktop) + **zsh** + Oh My Zsh com tema **MTSH** (nunca Starship/P10k).
+- Ghostty: janela sem bordas e **barra de abas no rodapé** como lista crua (via `~/.config/ghostty/tabs.css`), sem pílulas/botões.
 - Tema de cores: **Catppuccin Mocha** (coerente entre Ghostty/tmux/Neovim).
 - Fonte: **D2KodingLigature Nerd Font Mono**, tamanho 12.
 - Plugins zsh: `git`, `zsh-autosuggestions`, `zsh-syntax-highlighting` (este último por último).

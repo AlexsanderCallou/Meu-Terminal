@@ -670,6 +670,123 @@ setup_nvim() {
 # ---------------------------------------------------------------------------
 # Desktop (Ghostty)
 # ---------------------------------------------------------------------------
+# CSS da barra de abas: deixa a tab bar do Ghostty como uma lista crua no
+# rodapé (sem pílulas/botões), integrada ao fundo do terminal. Só afeta a
+# tab bar — não mexe na fonte nem nas cores do terminal.
+write_ghostty_tabs_css() {
+  local css="$HOME/.config/ghostty/tabs.css"
+  if add_mode_keep "$css"; then
+    info "mantido (modo adicionar): ~/.config/ghostty/tabs.css"; return
+  fi
+  mkdir -p "$(dirname "$css")"
+  write_if_changed "$css" <<'EOF'
+/* Ghostty — barra de abas no rodapé como lista crua (gerado pelo Meu Terminal)
+ * Fundo = padrão do Ghostty (#282c34) com background-opacity = 0.95.
+ * Se você usar um tema, ajuste o rgba() abaixo para o fundo do seu tema. */
+tabbar {
+  background-color: rgba(40, 44, 52, 0.95);
+  box-shadow: none;
+  border: none;
+  color: inherit;
+  padding: 0;
+  min-height: 0;
+}
+
+tabbar > revealer,
+tabbar .box {
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+  color: inherit;
+  min-height: 0;
+}
+
+/* Linha horizontal que não chega nas laterais */
+tabbar .box {
+  border-top: 1px solid alpha(currentColor, 0.22);
+  margin-left: 48px;
+  margin-right: 48px;
+  padding: 0 2px;
+}
+
+/* Cada aba vira texto, com traço separando */
+tabbar tab {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-right: 1px solid alpha(currentColor, 0.25);
+  border-radius: 0;
+  padding: 0 6px;
+  margin: 0;
+  min-height: 0;
+  color: inherit;
+  font-size: 9pt;
+}
+tabbar tab .tab-title {
+  font-size: inherit;
+}
+tabbar tabbox {
+  min-height: 0;
+}
+tabbar tab:hover,
+tabbar tab:active,
+tabbar tab:selected {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+tabbar tab:selected {
+  font-weight: bold;
+}
+
+/* Esconde os botões (fechar / indicador) */
+tabbar tab .tab-close-button,
+tabbar tab:hover .tab-close-button,
+tabbar tab:selected .tab-close-button,
+tabbar tab .tab-indicator {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+/* Sem foco: neutraliza o filter: opacity(0.5) do AdwToolbarView (senão a
+ * barra fica sem fundo). O escurecer geral fica a cargo do compositor. */
+toolbarview > .top-bar:backdrop > windowhandle,
+toolbarview > .bottom-bar:backdrop > windowhandle {
+  filter: none;
+}
+tabbar:backdrop {
+  background-color: rgba(40, 44, 52, 0.95);
+  color: var(--headerbar-fg-color);
+}
+tabbar .box:backdrop {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  color: inherit;
+}
+tabbar .box:backdrop > scrolledwindow,
+tabbar .box:backdrop > .start-action,
+tabbar .box:backdrop > .end-action {
+  filter: none;
+}
+tabbar tab:backdrop {
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+tabbar tab:backdrop:selected {
+  background: transparent;
+  box-shadow: none;
+  font-weight: bold;
+}
+EOF
+}
+
 write_ghostty_config() {
   if add_mode_keep "$HOME/.config/ghostty/config"; then
     info "mantido (modo adicionar): ~/.config/ghostty/config"; return
@@ -682,14 +799,22 @@ font-family = "D2KodingLigature Nerd Font Mono"
 font-size = 12
 font-feature = +liga
 font-feature = +calt
-scrollback-limit = 50000000
+scrollback-limit-bytes = 50000000
 window-padding-x = 8
 window-padding-y = 8
 background-opacity = 0.95
 window-decoration = none
 gtk-titlebar = true
-window-show-tab-bar = never
-copy-on-select = true
+
+# Barra de abas no rodapé: lista crua, flat, sem pílulas/botões (CSS abaixo)
+gtk-tabs-location = bottom
+gtk-wide-tabs = false
+gtk-toolbar-style = flat
+window-show-tab-bar = always
+gtk-custom-css = $HOME/.config/ghostty/tabs.css
+
+# Copia a seleção só para o clipboard de seleção (não mexe no clipboard global)
+copy-on-select = primary
 
 # Garante zsh nas novas janelas/abas mesmo quando \$SHELL ainda aponta para
 # /bin/bash na sessão atual (o login shell em /etc/passwd já pode ser zsh).
@@ -697,6 +822,7 @@ command = direct:${zsh_path} -l
 env = SHELL=${zsh_path}
 shell-integration = zsh
 EOF
+  write_ghostty_tabs_css
 }
 
 # Ghostty pode estar no PATH ou só como binário do Snap (/snap/bin).

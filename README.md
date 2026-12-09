@@ -280,7 +280,8 @@ depois aplica o tema Catppuccin Mocha.
 | `~/.zshrc` | Tema MTSH, plugins, PATH (`~/.local/bin`, `~/.asdf/shims`, `~/bin`), histórico de 100k linhas, integração fzf/zoxide, o helper `clone` e `COMMANDCODE_CLIPBOARD_NO_NATIVE=1` (corrige o Ctrl+V travado no Wayland). |
 | `~/.tmux.conf` | Mouse, numeração de janelas/painéis a partir de 1, modo vi, atalhos de split e tema Catppuccin Mocha. |
 | `~/.config/nvim/` | Starter do LazyVim + `colorscheme.lua` (tema `catppuccin-mocha`) + `projects.lua` (picker de projetos do snacks apontando para `~/Projects`). |
-| `~/.config/ghostty/config` | Fonte, ligaduras, transparência (5%), sem barra de título/abas, scrollback de 50 MB e as linhas que forçam o zsh nas novas janelas/abas. *(só no perfil desktop)* |
+| `~/.config/ghostty/config` | Fonte, ligaduras, transparência (5%), janela sem bordas, **barra de abas no rodapé** (lista crua) e scrollback de 50 MB, além das linhas que forçam o zsh nas novas janelas/abas. *(só no perfil desktop)* |
+| `~/.config/ghostty/tabs.css` | CSS que transforma a barra de abas do Ghostty numa lista crua no rodapé (sem pílulas/botões), integrada ao fundo do terminal. *(só no perfil desktop)* |
 | `~/.gitconfig` | Identidade (nome/email, **perguntados ao rodar**) e helper de credencial do GitHub via `gh`. Nada pessoal fica embutido no repositório. |
 
 ---

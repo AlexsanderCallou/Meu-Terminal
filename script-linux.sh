@@ -1223,6 +1223,47 @@ setup_git() {
 # ---------------------------------------------------------------------------
 # Relatório
 # ---------------------------------------------------------------------------
+# Troca do shell de login para zsh — OPT-IN: pergunta e só troca se o usuário
+# aceitar. Nunca força (nem em modo não-interativo, onde apenas avisa o comando).
+maybe_switch_shell() {
+  local zsh_path login user
+  zsh_path="$(command -v zsh)" || return 0
+  user="$(id -un)"
+  # Shell de login REAL vem do /etc/passwd (não de $SHELL, que é o shell atual).
+  login="$(getent passwd "$user" 2>/dev/null | cut -d: -f7 || true)"
+  [ -n "$login" ] || login="$SHELL"
+  if [ "$login" = "$zsh_path" ]; then
+    info "zsh já é o seu shell de login"
+    return 0
+  fi
+
+  # Não-interativo (pipe/CI): não força — só avisa.
+  if [ ! -t 0 ]; then
+    warn "zsh ainda não é o shell de login. Para trocar: chsh -s $zsh_path"
+    return 0
+  fi
+
+  printf "  Trocar seu shell de login para zsh agora? [s/N]: "
+  local ans; IFS= read -r ans || ans=""
+  case "$ans" in
+    s|S|sim|SIM|y|Y|yes|YES) ;;
+    *) warn "shell mantido. Para trocar depois: chsh -s $zsh_path"; return 0 ;;
+  esac
+
+  # chsh recusa shells fora de /etc/shells — garante o zsh listado antes.
+  if [ -r /etc/shells ] && ! grep -qxF "$zsh_path" /etc/shells; then
+    info "adicionando $zsh_path a /etc/shells"
+    printf '%s\n' "$zsh_path" | as_root tee -a /etc/shells >/dev/null \
+      || warn "não consegui editar /etc/shells"
+  fi
+
+  if as_root chsh -s "$zsh_path" "$user"; then
+    info "shell de login trocado para zsh. Saia e entre de novo (ou rode: exec zsh)."
+  else
+    warn "chsh falhou. Troque manualmente: chsh -s $zsh_path"
+  fi
+}
+
 print_report() {
   step "Concluído"
   info "Perfil: $PROFILE | Distro: $DISTRO_NAME | Gerenciador: $PKG"
@@ -1261,9 +1302,18 @@ print_report() {
     done
   fi
 
-  if [ "$SHELL" != "$(command -v zsh)" ]; then
-    warn "zsh ainda não é o shell de login. Para trocar: chsh -s $(command -v zsh)"
+  maybe_switch_shell
+
+  step "Próximos passos"
+  if [ "$PROFILE" = desktop ]; then
+    info "Ghostty: feche e reabra o Ghostty para aplicar config, barra de abas e fonte."
+    info "Shell/tema: abra um terminal novo (ou rode 'exec zsh') para ver o zsh + MTSH."
+  else
+    info "Servidor: saia e reconecte o SSH (ou rode 'exec zsh') para iniciar a sessão zsh."
+    info "Só então o prompt MTSH, o 'clear' (terminfo xterm-ghostty) e o PATH do asdf valem."
   fi
+  info 'Confirmar: prompt MTSH aparece; "echo $SHELL" aponta pro zsh; "clear" funciona;'
+  info '           "node -v" mostra a versão (se instalou via asdf).'
   info "Backups de arquivos antigos: *.bak-<timestamp>"
 }
 

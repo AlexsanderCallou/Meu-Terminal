@@ -22,7 +22,7 @@ zsh→pwsh, Oh My Zsh/MTSH→oh-my-posh (Catppuccin Mocha), `~/.zshrc.local`→
 - **Idempotência**: rodar duas vezes não pode duplicar nada nem quebrar config.
 - **Backups com timestamp** antes de sobrescrever arquivos existentes (`*.bak-<timestamp>`).
 - **Nunca embutir segredos**: chaves, senhas, tokens, IPs corporativos ou VPN.
-- **Não forçar** `chsh`, reboot nem troca de shell de login — só avisar o comando.
+- **Não forçar** `chsh`, reboot nem troca de shell de login: para o shell, **perguntar** (opt-in, default *não*) e só trocar com consentimento; nunca trocar sem perguntar nem em modo não-interativo (aí, só avisar o comando).
 - Distros suportadas: Fedora/Rocky/Alma/RHEL (`dnf`), Debian/Ubuntu (`apt`), Arch (`pacman`), openSUSE (`zypper`).
 - Respeitar binários que mudam de nome entre distros (`fdfind`→`fd`, `batcat`→`bat`).
 - Testar sintaxe após editar: `bash -n script-linux.sh`.

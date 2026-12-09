@@ -16,6 +16,7 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
 
 - [Pré-requisitos](#pré-requisitos)
 - [Como usar](#como-usar)
+  - [Rollback](#rollback)
 - [Perfis: desktop vs servidor](#perfis-desktop-vs-servidor)
 - [Programas instalados e configurados](#programas-instalados-e-configurados)
   - [Terminal e shell](#terminal-e-shell)
@@ -25,6 +26,10 @@ comando, deixar o terminal com a mesma cara e os mesmos atalhos de sempre.
   - [Editor (Neovim + LazyVim)](#editor-neovim--lazyvim)
   - [Git](#git)
   - [Monitor e utilitários](#monitor-e-utilitários)
+  - [Utilitários básicos (download e arquivos)](#utilitários-básicos-download-e-arquivos)
+  - [Rede e área de transferência](#rede-e-área-de-transferência)
+  - [Contêineres](#contêineres)
+  - [Python](#python)
   - [Versionamento (opcional)](#versionamento-opcional)
 - [Temas e fonte](#temas-e-fonte)
 - [Arquivos de configuração criados](#arquivos-de-configuração-criados)
@@ -68,18 +73,22 @@ Antes de rodar, garanta que a máquina tem:
 git clone https://github.com/AlexsanderCallou/Meu-Terminal.git
 cd Meu-Terminal
 
-# 2) Roda o setup (auto-detecta desktop vs servidor)
+# 2) Roda o setup — sem argumento, ele pergunta (instalar ou rollback)
+#    e auto-detecta desktop vs servidor
 bash script-linux.sh
 
-# Ou escolhe explicitamente o perfil
-bash script-linux.sh desktop     # máquina com interface gráfica
-bash script-linux.sh server      # servidor headless / via SSH
+# Ou escolhe explicitamente a ação e/ou o perfil
+bash script-linux.sh install desktop   # instala, máquina com GUI
+bash script-linux.sh install server    # instala, servidor headless / via SSH
+bash script-linux.sh rollback          # desfaz a última instalação
 ```
 
-Flags opcionais:
+Argumentos (todos opcionais, em qualquer ordem):
 
-| Flag | Efeito |
+| Argumento | Efeito |
 |------|--------|
+| `install` | Instala/configura o terminal (padrão). |
+| `rollback` | Desfaz a última instalação (ver seção [Rollback](#rollback)). |
 | `desktop` | Força o perfil desktop (Ghostty + checagem de fonte). |
 | `server` | Força o perfil headless (sem Ghostty, sem fontes). |
 | `--asdf` | Também instala o asdf + Node.js. |
@@ -89,6 +98,25 @@ já existiam são preservados como backup `*.bak-<timestamp>`.
 
 > Precisa de `sudo` para instalar os pacotes do sistema — o próprio script
 > chama `sudo` e o terminal pede a senha normalmente.
+
+### Rollback
+
+Antes de instalar, o script tira um **snapshot** em
+`~/.local/share/meu-terminal/snapshots/<timestamp>/`: copia os arquivos que vai
+alterar e grava um **manifesto** anotando, por item, se ele já existia
+(`modified` → será *restaurado*) ou foi criado do zero (`created` → será
+*removido*). O manifesto é escrito **no momento da ação**, então o rollback só
+remove aquilo que o script realmente criou — nunca algo que você já tinha.
+
+```bash
+bash script-linux.sh rollback    # usa o snapshot mais recente
+```
+
+O rollback restaura os arquivos de config ao estado anterior e remove o que o
+script instalou no seu `$HOME` (`~/.oh-my-zsh`, `~/.config/nvim` clonado, asdf,
+binários `uv`/`cloudflared`, etc.). **Não desinstala pacotes de sistema**
+(`dnf`/`apt`/…), porque isso poderia quebrar dependências de outros programas —
+remova-os à mão se quiser.
 
 ---
 

@@ -17,22 +17,33 @@ set -euo pipefail
 
 PROFILE=""
 WITH_ASDF=0
+ACTION=""                                     # install | rollback (vazio => wizard)
+SNAPSHOT_ROOT="$HOME/.local/share/meu-terminal/snapshots"
+SNAPSHOT_DIR=""                               # definido em snap_begin (na instalação)
+MANIFEST=""                                   # $SNAPSHOT_DIR/manifest.tsv
 
 usage() {
   cat <<'EOF'
-Uso: bash script-linux.sh [desktop|server] [--asdf]
+Uso: bash script-linux.sh [install|rollback] [desktop|server] [--asdf]
 
+  install   instala/configura o terminal (padrão)
+  rollback  desfaz a última instalação — restaura os arquivos de config ao
+            estado anterior e remove SÓ o que o script criou.
+            NÃO desinstala pacotes de sistema (dnf/apt/etc.).
   desktop   força o perfil desktop (Ghostty + fonte Nerd Font)
   server    força o perfil servidor (headless, sem Ghostty)
   --asdf    instala também o asdf + Node.js (opcional)
+
+Sem ação e num terminal interativo, o script pergunta o que fazer.
 EOF
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    desktop|server) PROFILE="$1" ;;
-    --asdf) WITH_ASDF=1 ;;
-    -h|--help) usage; exit 0 ;;
+    install|rollback) ACTION="$1" ;;
+    desktop|server)   PROFILE="$1" ;;
+    --asdf)           WITH_ASDF=1 ;;
+    -h|--help)        usage; exit 0 ;;
     *) echo "Argumento desconhecido: $1" >&2; usage; exit 2 ;;
   esac
   shift
@@ -76,6 +87,54 @@ have() {
   command -v "$1" >/dev/null 2>&1
 }
 
+# ---------------------------------------------------------------------------
+# Snapshot / manifesto — base do rollback
+#
+# Regra de ouro: o manifesto só é escrito no MOMENTO da ação, refletindo o que
+# de fato aconteceu:
+#   created  = o script criou o item do zero  -> rollback REMOVE
+#   modified = o item já existia e foi trocado -> rollback RESTAURA o original
+# Assim o rollback nunca remove algo que o usuário já tinha antes.
+# Formato do manifesto (TSV): <action>\t<kind>\t<path>   (kind: file|dir|bin)
+# ---------------------------------------------------------------------------
+snap_begin() {
+  SNAPSHOT_DIR="$SNAPSHOT_ROOT/$(date +%Y%m%d-%H%M%S)"
+  [ -e "$SNAPSHOT_DIR" ] && SNAPSHOT_DIR="$SNAPSHOT_DIR-$$"
+  mkdir -p "$SNAPSHOT_DIR/files"
+  MANIFEST="$SNAPSHOT_DIR/manifest.tsv"
+  : > "$MANIFEST"
+  info "snapshot: $SNAPSHOT_DIR"
+}
+
+snap_mark() {  # snap_mark <action> <kind> <path>
+  [ -n "$MANIFEST" ] || return 0
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$MANIFEST"
+}
+
+# Verdadeiro se o caminho já foi registrado no manifesto (o 1º snapshot vence:
+# evita que um passo posterior sobrescreva o original capturado antes).
+snap_seen() {  # snap_seen <path>
+  [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ] || return 1
+  awk -F'\t' -v p="$1" '$3==p{f=1} END{exit !f}' "$MANIFEST"
+}
+
+# Guarda a cópia original de um arquivo (antes de sobrescrever) dentro do snapshot.
+snap_save_original() {
+  local path="$1" dest
+  [ -n "$SNAPSHOT_DIR" ] || return 0
+  [ -f "$path" ] || return 0
+  dest="$SNAPSHOT_DIR/files$path"
+  mkdir -p "$(dirname "$dest")"
+  cp -a "$path" "$dest"
+}
+
+# Registra criação de um dir/binário SÓ se ele não existia antes da ação.
+snap_note_created() {  # snap_note_created <kind> <path> <existia_antes:0|1>
+  if [ "$3" -eq 0 ] && [ -e "$2" ]; then
+    snap_mark created "$1" "$2"
+  fi
+}
+
 write_if_changed() {
   local dst="$1"
   local tmp; tmp="$(mktemp)"
@@ -84,6 +143,14 @@ write_if_changed() {
     rm -f "$tmp"
     info "inalterado: $dst"
     return
+  fi
+  if snap_seen "$dst"; then
+    :   # já registrado antes (ex.: ~/.zshrc capturado antes do Oh My Zsh)
+  elif [ -e "$dst" ]; then
+    snap_save_original "$dst"
+    snap_mark modified file "$dst"
+  else
+    snap_mark created file "$dst"
   fi
   backup_file "$dst"
   chmod 644 "$tmp"
@@ -274,13 +341,18 @@ install_packages() {
   fi
 
   ensure_local_bin
+  local e
   if ! command -v fd >/dev/null 2>&1 && command -v fdfind >/dev/null 2>&1; then
+    e=0; [ -e "$HOME/.local/bin/fd" ] && e=1
     ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
     info "symlink: fd -> fdfind"
+    snap_note_created bin "$HOME/.local/bin/fd" "$e"
   fi
   if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
+    e=0; [ -e "$HOME/.local/bin/bat" ] && e=1
     ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
     info "symlink: bat -> batcat"
+    snap_note_created bin "$HOME/.local/bin/bat" "$e"
   fi
 }
 
@@ -369,12 +441,24 @@ setup_shell() {
   command -v zsh >/dev/null 2>&1 || die "zsh não instalado; instale primeiro."
   command -v git >/dev/null 2>&1 || die "git não instalado; instale primeiro."
 
+  # O instalador do Oh My Zsh reescreve o ~/.zshrc. Capturamos o original ANTES
+  # dele rodar, para o rollback restaurar o teu arquivo de verdade (e não o
+  # template do OMZ). O 1º snapshot vence (write_zshrc não re-registra depois).
+  local zshrc="$HOME/.zshrc"
+  if [ -e "$zshrc" ]; then
+    snap_save_original "$zshrc"
+    snap_mark modified file "$zshrc"
+  else
+    snap_mark created file "$zshrc"
+  fi
+
   if [ -d "$HOME/.oh-my-zsh" ]; then
     info "Oh My Zsh já instalado"
   else
     info "Instalando Oh My Zsh"
     sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
       || warn "falhou instalar o Oh My Zsh (rede?); rode o script de novo quando houver conexão"
+    [ -d "$HOME/.oh-my-zsh" ] && snap_mark created dir "$HOME/.oh-my-zsh"
   fi
 
   local custom="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
@@ -387,6 +471,7 @@ setup_shell() {
     info "Baixando tema MTSH"
     curl -fsSL -o "$theme" https://raw.githubusercontent.com/FPGArtktic/ohmyzsh-mtsh-theme/master/mtsh.zsh-theme \
       || { rm -f "$theme"; warn "falhou baixar o tema MTSH (rede?); o zsh usará o tema padrão até você rodar de novo"; }
+    [ -f "$theme" ] && snap_mark created file "$theme"
   fi
 
   local za="$custom/plugins/zsh-autosuggestions"
@@ -395,6 +480,7 @@ setup_shell() {
   else
     git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions "$za" \
       || warn "falhou clonar zsh-autosuggestions"
+    [ -d "$za" ] && snap_mark created dir "$za"
   fi
 
   local zs="$custom/plugins/zsh-syntax-highlighting"
@@ -403,6 +489,7 @@ setup_shell() {
   else
     git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting "$zs" \
       || warn "falhou clonar zsh-syntax-highlighting"
+    [ -d "$zs" ] && snap_mark created dir "$zs"
   fi
 
   write_zshrc
@@ -508,6 +595,7 @@ setup_nvim() {
 
   info "Clonando starter do LazyVim"
   if git clone https://github.com/LazyVim/starter "$HOME/.config/nvim"; then
+    snap_mark created dir "$HOME/.config/nvim"
     rm -rf "$HOME/.config/nvim/.git"
     write_lazyvim_colorscheme
     write_lazyvim_projects
@@ -589,6 +677,7 @@ setup_asdf() {
     if curl -fsSL -o "$tmpd/asdf.tar.gz" "$url" && tar -xzf "$tmpd/asdf.tar.gz" -C "$tmpd" asdf 2>/dev/null; then
       install -m 0755 "$tmpd/asdf" "$HOME/.local/bin/asdf"
       info "asdf ${tag} instalado em ~/.local/bin/asdf"
+      snap_mark created bin "$HOME/.local/bin/asdf"
     else
       rm -rf "$tmpd"
       warn "falhou baixar o asdf ($url); instale manualmente de https://asdf-vm.com"
@@ -599,6 +688,7 @@ setup_asdf() {
 
   # Shims em ~/.asdf/shims já entram no PATH pelo .zshrc gerado.
   export ASDF_DATA_DIR="${ASDF_DATA_DIR:-$HOME/.asdf}"
+  local asdf_data_existed=0; [ -d "$ASDF_DATA_DIR" ] && asdf_data_existed=1
 
   if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
     asdf plugin add nodejs || warn "falhou adicionar o plugin nodejs"
@@ -612,6 +702,8 @@ setup_asdf() {
   else
     warn "falhou instalar Node.js via asdf (rode: asdf install nodejs <versão>)"
   fi
+
+  snap_note_created dir "$ASDF_DATA_DIR" "$asdf_data_existed"
 }
 
 # ---------------------------------------------------------------------------
@@ -628,6 +720,10 @@ setup_uv() {
   # (o ~/.local/bin já entra no PATH pelo .zshrc gerado).
   if curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 sh; then
     info "uv instalado"
+    local b
+    for b in uv uvx; do
+      [ -x "$HOME/.local/bin/$b" ] && snap_mark created bin "$HOME/.local/bin/$b"
+    done
   else
     warn "falhou instalar o uv (veja https://docs.astral.sh/uv/)"
   fi
@@ -654,6 +750,7 @@ setup_cloudflared() {
   if curl -fsSL -o "$HOME/.local/bin/cloudflared" "$url"; then
     chmod +x "$HOME/.local/bin/cloudflared"
     info "cloudflared instalado em ~/.local/bin/cloudflared"
+    snap_mark created bin "$HOME/.local/bin/cloudflared"
   else
     rm -f "$HOME/.local/bin/cloudflared"
     warn "falhou baixar o cloudflared ($url)"
@@ -667,6 +764,20 @@ setup_git() {
   step "git: identidade e credenciais"
   have git || { warn "git ausente; pulando"; return; }
 
+  # Snapshot do ~/.gitconfig só é registrado na 1ª escrita de verdade (abaixo),
+  # para o rollback refletir exatamente se o script criou ou alterou o arquivo.
+  local gc="$HOME/.gitconfig" gc_existed=0 gc_saved=0
+  [ -e "$gc" ] && gc_existed=1
+  _gc_snap() {
+    [ "$gc_saved" -eq 1 ] && return 0
+    if [ "$gc_existed" -eq 1 ]; then
+      snap_save_original "$gc"; snap_mark modified file "$gc"
+    else
+      snap_mark created file "$gc"
+    fi
+    gc_saved=1
+  }
+
   # Helper de credencial via gh (idempotente: só escreve se ainda não existe).
   if have gh; then
     local gh_bin; gh_bin="$(command -v gh)"
@@ -674,6 +785,7 @@ setup_git() {
          | grep -q "gh auth git-credential"; then
       info "helper de credencial do gh já configurado"
     else
+      _gc_snap
       git config --global --replace-all "credential.https://github.com.helper" "" 2>/dev/null || true
       git config --global --add "credential.https://github.com.helper" "!$gh_bin auth git-credential"
       info "helper de credencial do gh configurado"
@@ -700,8 +812,8 @@ setup_git() {
   IFS= read -r in_name  || in_name=""
   printf "  Email para o git (enter para pular): "
   IFS= read -r in_email || in_email=""
-  [ -n "$in_name" ]  && git config --global user.name  "$in_name"
-  [ -n "$in_email" ] && git config --global user.email "$in_email"
+  [ -n "$in_name" ]  && { _gc_snap; git config --global user.name  "$in_name"; }
+  [ -n "$in_email" ] && { _gc_snap; git config --global user.email "$in_email"; }
   if [ -n "$in_name$in_email" ]; then
     info "identidade git atualizada"
   else
@@ -751,12 +863,15 @@ print_report() {
 }
 
 # ---------------------------------------------------------------------------
-main() {
-  step "Meu Terminal — setup do terminal Linux"
+# Instalação
+# ---------------------------------------------------------------------------
+do_install() {
+  step "Meu Terminal — instalação"
   detect_distro
   detect_profile
   info "Distro: $DISTRO_NAME ($DISTRO_ID) | Gerenciador: $PKG | Perfil: $PROFILE"
   preflight
+  snap_begin
 
   install_packages
   setup_shell
@@ -770,6 +885,113 @@ main() {
   fi
   [ "$WITH_ASDF" = 1 ] && setup_asdf
   print_report
+}
+
+# ---------------------------------------------------------------------------
+# Rollback — desfaz a última instalação a partir do snapshot mais recente.
+# "modified" é restaurado; "created" é removido. Pacotes de sistema não são
+# tocados.
+# ---------------------------------------------------------------------------
+latest_snapshot() {
+  [ -d "$SNAPSHOT_ROOT" ] || return 0
+  local d last=""
+  for d in "$SNAPSHOT_ROOT"/*/; do
+    [ -d "$d" ] || continue
+    case "$d" in *.rolledback/) continue ;; esac
+    last="$d"            # globs expandem em ordem => o último é o mais recente
+  done
+  printf '%s' "$last"
+}
+
+do_rollback() {
+  step "Meu Terminal — rollback"
+
+  local snap; snap="$(latest_snapshot || true)"
+  snap="${snap%/}"
+  if [ -z "$snap" ] || [ ! -f "$snap/manifest.tsv" ]; then
+    die "nenhum snapshot encontrado em $SNAPSHOT_ROOT — nada para desfazer."
+  fi
+  info "snapshot alvo: $snap"
+  warn "o rollback NÃO desinstala pacotes de sistema (dnf/apt/etc.)."
+
+  if [ -t 0 ]; then
+    printf "  Desfazer a instalação deste snapshot? [s/N]: "
+    local ans; IFS= read -r ans || ans=""
+    case "$ans" in
+      s|S|sim|SIM|y|Y) ;;
+      *) info "rollback cancelado."; return ;;
+    esac
+  fi
+
+  # Ordem reversa: desfaz primeiro o que foi criado por último.
+  local action kind path dest tmp_rev
+  tmp_rev="$(mktemp)"
+  tac "$snap/manifest.tsv" > "$tmp_rev" 2>/dev/null || tail -r "$snap/manifest.tsv" > "$tmp_rev"
+  while IFS=$'\t' read -r action kind path; do
+    [ -n "${path:-}" ] || continue
+    case "$path" in
+      ""|"/"|"$HOME"|"$HOME/") warn "ignorando caminho suspeito: '$path'"; continue ;;
+    esac
+    case "$action" in
+      created)
+        if [ -e "$path" ] || [ -L "$path" ]; then
+          rm -rf "$path"
+          info "removido ($kind): $path"
+        else
+          info "já ausente ($kind): $path"
+        fi
+        ;;
+      modified)
+        dest="$snap/files$path"
+        if [ -f "$dest" ]; then
+          mkdir -p "$(dirname "$path")"
+          cp -a "$dest" "$path"
+          info "restaurado: $path"
+        else
+          warn "sem cópia original de $path (não restaurado)"
+        fi
+        ;;
+      *) warn "entrada desconhecida no manifesto: $action $kind $path" ;;
+    esac
+  done < "$tmp_rev"
+  rm -f "$tmp_rev"
+
+  # Marca o snapshot como consumido para não reverter de novo o mesmo estado.
+  mv "$snap" "$snap.rolledback" 2>/dev/null || true
+
+  step "Rollback concluído"
+  info "Configs restauradas e itens criados pelo script removidos."
+  warn "Pacotes instalados pelo gerenciador continuam no sistema (remova à mão se quiser)."
+}
+
+# ---------------------------------------------------------------------------
+# Wizard inicial: pergunta instalar vs rollback quando nada foi passado.
+# ---------------------------------------------------------------------------
+choose_action() {
+  [ -n "$ACTION" ] && return 0
+  if [ ! -t 0 ]; then
+    ACTION="install"          # não-interativo => assume instalação
+    return 0
+  fi
+  printf "\n  O que deseja fazer?\n"
+  printf "    [1] Instalar/configurar o terminal\n"
+  printf "    [2] Rollback (desfazer a última instalação)\n"
+  printf "  Escolha [1]: "
+  local ans; IFS= read -r ans || ans=""
+  case "$ans" in
+    2|rollback) ACTION="rollback" ;;
+    *)          ACTION="install" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+main() {
+  step "Meu Terminal — setup do terminal Linux"
+  choose_action
+  case "$ACTION" in
+    rollback) do_rollback ;;
+    *)        do_install ;;
+  esac
 }
 
 main

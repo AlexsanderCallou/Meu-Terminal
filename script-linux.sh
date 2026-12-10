@@ -359,10 +359,11 @@ install_neovim() {
   esac
   info "sem pacote de neovim; tentando o release oficial (~/.local)"
   ensure_local_bin
-  local tmp url dir existed_dir=0 existed_bin=0
+  local tmp url dir existed_opt=0 existed_dir=0 existed_bin=0
   tmp="$(mktemp -d)"
   url="https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${arch}.tar.gz"
   dir="$HOME/.local/opt/nvim-linux-${arch}"
+  [ -e "$HOME/.local/opt" ] && existed_opt=1
   [ -e "$dir" ] && existed_dir=1
   [ -e "$HOME/.local/bin/nvim" ] && existed_bin=1
   if curl -fsSL "$url" -o "$tmp/nvim.tar.gz" \
@@ -372,6 +373,10 @@ install_neovim() {
     rm -rf "$dir"
     mv "$tmp/nvim-linux-${arch}" "$dir"
     ln -sf "$dir/bin/nvim" "$HOME/.local/bin/nvim"
+    # Ordem no manifesto: pai (~/.local/opt) antes do filho; o rollback é
+    # reverso, então remove o symlink, depois o dir do nvim, por fim o ~/.local/opt
+    # (só se o script o criou agora — se já existia, não é mexido).
+    snap_note_created dir "$HOME/.local/opt" "$existed_opt"
     snap_note_created dir "$dir" "$existed_dir"
     snap_note_created bin "$HOME/.local/bin/nvim" "$existed_bin"
     info "ok: neovim (via release oficial)"

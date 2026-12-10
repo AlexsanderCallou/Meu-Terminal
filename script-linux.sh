@@ -233,7 +233,6 @@ base_pkg_cmd() {
     "rg ripgrep" \
     "jq jq" \
     "tmux tmux" \
-    "nvim neovim" \
     "btop btop" \
     "tree tree" \
     "zip zip" \
@@ -271,8 +270,9 @@ extra_present() {
 # ---------------------------------------------------------------------------
 
 # zoxide: o EPEL 10 não tem build el10. Cadeia: pacote nativo → Snap (se houver)
-# → COPR atim/zoxide (dnf). Obs.: "snap" aqui é o snapd — nada a ver com os
-# snap_* do snapshot/rollback.
+# → COPR atim/zoxide (dnf) → release oficial do GitHub (binário estático musl em
+# ~/.local/bin). Obs.: "snap" aqui é o snapd — nada a ver com os snap_* do
+# snapshot/rollback.
 install_zoxide() {
   have zoxide && { info "já instalado: zoxide"; return 0; }
   info "Instalando o zoxide"
@@ -299,7 +299,86 @@ install_zoxide() {
     have zoxide && { info "ok: zoxide (via COPR)"; return 0; }
   fi
 
-  warn "não consegui instalar o zoxide por nenhum método; seguindo sem ele."
+  # Fallback: release oficial do GitHub (binário estático musl) -> ~/.local/bin.
+  local arch
+  case "$(uname -m)" in
+    x86_64)  arch="x86_64" ;;
+    aarch64) arch="aarch64" ;;
+    *)       warn "arch $(uname -m) sem binário oficial de zoxide; seguindo sem ele."; return 0 ;;
+  esac
+  info "sem pacote de zoxide; tentando o release oficial (~/.local/bin)"
+  ensure_local_bin
+  local json ver tmp url existed=0
+  json="$(curl -fsSL https://api.github.com/repos/ajeetdsouza/zoxide/releases/latest || true)"
+  ver="$(printf '%s' "$json" | grep -oE '"tag_name": *"v[0-9.]+"' | grep -oE 'v[0-9.]+' | head -n1 || true)"
+  if [ -z "$ver" ]; then
+    warn "não obtive a versão do zoxide; seguindo sem ele."
+    return 0
+  fi
+  tmp="$(mktemp -d)"
+  url="https://github.com/ajeetdsouza/zoxide/releases/download/${ver}/zoxide-${ver#v}-${arch}-unknown-linux-musl.tar.gz"
+  [ -e "$HOME/.local/bin/zoxide" ] && existed=1
+  if curl -fsSL "$url" -o "$tmp/zoxide.tar.gz" && tar -xzf "$tmp/zoxide.tar.gz" -C "$tmp" && [ -f "$tmp/zoxide" ]; then
+    install -m 0755 "$tmp/zoxide" "$HOME/.local/bin/zoxide"
+    snap_note_created bin "$HOME/.local/bin/zoxide" "$existed"
+    info "ok: zoxide (via release ${ver})"
+  else
+    warn "falhou baixar/extrair o zoxide; seguindo sem ele."
+  fi
+  rm -rf "$tmp"
+  return 0
+}
+
+# Neovim: na família EL o repo nativo nem sempre tem (el10 não tem no base/EPEL).
+# Cadeia: pacote nativo → Snap (--classic, se houver) → release oficial do GitHub
+# (tarball nvim-linux-<arch> em ~/.local/opt + symlink em ~/.local/bin).
+install_neovim() {
+  have nvim && { info "já instalado: neovim"; return 0; }
+  info "Instalando o Neovim"
+
+  case "$PKG" in
+    dnf)    as_root dnf install -y neovim || true ;;
+    apt)    as_root apt-get install -y neovim || true ;;
+    pacman) as_root pacman -S --needed --noconfirm neovim || true ;;
+    zypper) as_root zypper --non-interactive install neovim || true ;;
+  esac
+  have nvim && { info "ok: neovim (via $PKG)"; return 0; }
+
+  if have snap; then
+    info "sem neovim no $PKG; tentando via Snap"
+    as_root snap install nvim --classic || true
+    have nvim && { info "ok: neovim (via Snap)"; return 0; }
+  fi
+
+  # Fallback: release oficial do GitHub -> ~/.local (user-space, sem root).
+  local arch
+  case "$(uname -m)" in
+    x86_64)  arch="x86_64" ;;
+    aarch64) arch="arm64" ;;
+    *)       warn "arch $(uname -m) sem binário oficial de neovim; seguindo sem ele."; return 0 ;;
+  esac
+  info "sem pacote de neovim; tentando o release oficial (~/.local)"
+  ensure_local_bin
+  local tmp url dir existed_dir=0 existed_bin=0
+  tmp="$(mktemp -d)"
+  url="https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${arch}.tar.gz"
+  dir="$HOME/.local/opt/nvim-linux-${arch}"
+  [ -e "$dir" ] && existed_dir=1
+  [ -e "$HOME/.local/bin/nvim" ] && existed_bin=1
+  if curl -fsSL "$url" -o "$tmp/nvim.tar.gz" \
+      && tar -xzf "$tmp/nvim.tar.gz" -C "$tmp" \
+      && [ -x "$tmp/nvim-linux-${arch}/bin/nvim" ]; then
+    mkdir -p "$HOME/.local/opt"
+    rm -rf "$dir"
+    mv "$tmp/nvim-linux-${arch}" "$dir"
+    ln -sf "$dir/bin/nvim" "$HOME/.local/bin/nvim"
+    snap_note_created dir "$dir" "$existed_dir"
+    snap_note_created bin "$HOME/.local/bin/nvim" "$existed_bin"
+    info "ok: neovim (via release oficial)"
+  else
+    warn "falhou baixar/extrair o Neovim; seguindo sem ele."
+  fi
+  rm -rf "$tmp"
   return 0
 }
 
@@ -471,6 +550,7 @@ install_packages() {
   done
 
   # Pacotes com tratamento específico (fora do repo nativo em parte das distros).
+  install_neovim
   install_zoxide
   install_gh
   install_lazygit

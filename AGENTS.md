@@ -31,6 +31,7 @@ zsh→pwsh, Oh My Zsh/MTSH→oh-my-posh (Catppuccin Mocha), `~/.zshrc.local`→
 
 - Terminal: **Ghostty** (desktop) + **zsh** + Oh My Zsh com tema **MTSH** (nunca Starship/P10k).
 - Ghostty: janela sem bordas e **barra de abas no rodapé** como lista crua (via `~/.config/ghostty/tabs.css`), sem pílulas/botões.
+- Ghostty splits no estilo **vim**: `Ctrl+Alt+h/j/k/l` navega, `Ctrl+Alt+Shift+h/j/k/l` redimensiona. O `Super+Ctrl+Shift+setas` fica **solto de propósito** (`unbind`) porque colide com o KWin (`Meta+Ctrl+Shift+setas` = mover janela entre áreas de trabalho) — não reintroduzir.
 - Tema de cores: **Catppuccin Mocha** (coerente entre Ghostty/tmux/Neovim).
 - Fonte: **D2KodingLigature Nerd Font Mono**, tamanho 12.
 - Plugins zsh: `git`, `zsh-autosuggestions`, `zsh-syntax-highlighting` (este último por último).

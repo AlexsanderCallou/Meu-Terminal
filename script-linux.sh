@@ -1051,6 +1051,29 @@ copy-on-select = primary
 command = direct:${zsh_path} -l
 env = SHELL=${zsh_path}
 shell-integration = zsh
+
+# Rolagem por teclado (Shift+setas)
+keybind = shift+up=scroll_page_lines:-4
+keybind = shift+down=scroll_page_lines:4
+
+# Splits no estilo vim (h/j/k/l).
+# Antes, redimensionar split era Super+Ctrl+Shift+setas, que colide com o KWin
+# (Meta+Ctrl+Shift+setas = mover a janela entre áreas de trabalho); o KWin ganha
+# a tecla, então soltamos esse atalho no Ghostty e movemos tudo para h/j/k/l.
+keybind = super+ctrl+shift+up=unbind
+keybind = super+ctrl+shift+down=unbind
+keybind = super+ctrl+shift+left=unbind
+keybind = super+ctrl+shift+right=unbind
+# Navegar entre splits (as setas Ctrl+Alt+setas continuam valendo, por padrão)
+keybind = ctrl+alt+h=goto_split:left
+keybind = ctrl+alt+j=goto_split:down
+keybind = ctrl+alt+k=goto_split:up
+keybind = ctrl+alt+l=goto_split:right
+# Redimensionar splits
+keybind = ctrl+alt+shift+h=resize_split:left,10
+keybind = ctrl+alt+shift+j=resize_split:down,10
+keybind = ctrl+alt+shift+k=resize_split:up,10
+keybind = ctrl+alt+shift+l=resize_split:right,10
 EOF
   write_ghostty_tabs_css
 }
